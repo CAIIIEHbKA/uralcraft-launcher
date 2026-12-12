@@ -37,6 +37,7 @@ function defaults() {
     minimizeOnLaunch: true,
     onboarded: false,
     version: MC_VERSION,
+    versionPinned: false,
   };
 }
 
@@ -68,7 +69,13 @@ function fromDisk(raw, existed) {
     ? Boolean(raw.minimize_on_launch)
     : Boolean(raw.minimizeOnLaunch ?? base.minimizeOnLaunch);
   base.onboarded = raw.onboarded !== undefined ? Boolean(raw.onboarded) : existed;
-  base.version = typeof raw.version === 'string' && raw.version.trim() ? raw.version.trim() : MC_VERSION;
+  // Existing users have version: "26.3" in launcher.json. Migrate them to
+  // the current server generation once; an explicit choice from the new
+  // version selector is kept via versionPinned.
+  base.versionPinned = raw.versionPinned === true;
+  base.version = base.versionPinned && typeof raw.version === 'string' && raw.version.trim()
+    ? raw.version.trim()
+    : MC_VERSION;
 
   return { config: base, existed };
 }
@@ -97,6 +104,7 @@ function toDisk(config) {
     minimize_on_launch: config.minimizeOnLaunch,
     onboarded: config.onboarded,
     version: config.version,
+    versionPinned: config.versionPinned,
   };
 }
 
@@ -127,6 +135,7 @@ function saveConfig(patch = {}) {
   merged.themeShortcut = Boolean(merged.themeShortcut);
   merged.minimizeOnLaunch = Boolean(merged.minimizeOnLaunch);
   merged.onboarded = Boolean(merged.onboarded);
+  merged.versionPinned = Boolean(merged.versionPinned);
 
   current = merged;
   writeJsonAtomic(CONFIG_PATH, toDisk(merged));

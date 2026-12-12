@@ -49,6 +49,10 @@
     confirmHandler: null,
     pingTimer: null,
     dockHideTimer: null,
+    update: null,
+    updateBusy: false,
+    updateProgress: null,
+    updateNotified: false,
   };
 
   const els = {};
@@ -72,7 +76,8 @@
       'serverModalError', 'serverModalSave',
       'miniServerName', 'miniServerIcon', 'settingsServerName',
       'settingsServerAddress', 'settingsServerIcon',
-      'settingsAvatar', 'settingNick', 'settingServer', 'settingAutoConnect',
+      'settingsAvatar', 'settingNick', 'settingServer', 'settingAutoConnect', 'settingVersion',
+      'settingVersionHint', 'statusMcVersion',
       'settingsServerPill', 'testServerButton',
       'settingsRamChip', 'settingsRamValue', 'settingRam', 'settingsRamHint',
       'settingsRamMax', 'settingMinimize',
@@ -92,6 +97,7 @@
       'onboardingNote',
       'confirmModal', 'confirmTitle', 'confirmText', 'confirmAction',
       'statusbarProgress', 'statusbarDot', 'statusbarText', 'statusbarDetail',
+      'updatePill', 'updateRowTitle', 'updateRowSub',
     ];
     for (const id of ids) els[id] = document.getElementById(id);
   }
@@ -119,6 +125,7 @@
     api.onLog(appendLogEntry);
     api.onToast((payload) => showToast(payload.type || 'info', payload.title || 'Сообщение', payload.message || ''));
     api.onMaximized(updateMaximizeIcon);
+    api.onUpdateProgress(handleUpdateProgress);
 
     try {
       setBoot(28, 'Читаю настройки и проверяю Java...');
@@ -157,6 +164,7 @@
       window.__uralcraftShowView = (view) => showView(view);
       await pingServer({ initial: true });
       window.__uralcraftReady = true;
+      setTimeout(() => { void checkUpdate({ silent: true }); }, 1600);
 
       clearInterval(state.pingTimer);
       state.pingTimer = setInterval(() => {
@@ -275,6 +283,26 @@
     state.saveChipTimer = setTimeout(() => els.saveChip.classList.add('hidden'), 2200);
   }
 
+  function renderVersionUi() {
+    const selected = String(state.config.version || state.bootstrap?.version?.id || '26.4');
+    const server = String(state.bootstrap?.version?.server || '26.4');
+    if (els.settingVersion) {
+      if (!Array.from(els.settingVersion.options).some((option) => option.value === selected)) {
+        const option = document.createElement('option');
+        option.value = selected;
+        option.textContent = selected;
+        els.settingVersion.append(option);
+      }
+      if (document.activeElement !== els.settingVersion) els.settingVersion.value = selected;
+    }
+    if (els.statusMcVersion) els.statusMcVersion.textContent = `MINECRAFT ${selected}`;
+    if (els.settingVersionHint) {
+      els.settingVersionHint.textContent = selected === server
+        ? `Сервер «Урал» работает на ${server} — этот выбор подходит.`
+        : `Сервер «Урал» работает на ${server}. Версия ${selected} подойдёт для другого сервера.`;
+    }
+  }
+
   function applyConfigToUI() {
     const config = state.config;
     const nick = config.nick || 'друг';
@@ -333,6 +361,7 @@
     }
 
     renderGraphicsUI();
+    renderVersionUi();
     applyTheme();
   }
 
@@ -341,6 +370,7 @@
     if (els.settingNick && document.activeElement !== els.settingNick) els.settingNick.value = config.nick || '';
     if (els.settingServer && document.activeElement !== els.settingServer) els.settingServer.value = config.server || '';
     if (els.settingAutoConnect) els.settingAutoConnect.checked = Boolean(config.autoConnect);
+    renderVersionUi();
     if (els.settingMinimize) els.settingMinimize.checked = Boolean(config.minimizeOnLaunch);
     if (els.settingShaders) els.settingShaders.checked = Boolean(config.shaders);
     if (els.settingAnimations) els.settingAnimations.checked = Boolean(config.animations);
@@ -375,7 +405,7 @@
     const animations = Boolean(state.config.animations);
     if (els.graphicsMode) els.graphicsMode.textContent = shaders ? 'SHADERS' : 'VANILLA';
     if (els.settingsGraphicsMode) els.settingsGraphicsMode.textContent = shaders ? 'SHADERS' : 'VANILLA';
-    if (els.heroGraphics) els.heroGraphics.textContent = shaders ? 'Sodium + Iris' : 'Minecraft 26.3';
+    if (els.heroGraphics) els.heroGraphics.textContent = shaders ? 'Sodium + Iris' : 'Minecraft 26.4';
     if (els.heroGraphicsSub) {
       els.heroGraphicsSub.textContent = shaders
         ? (animations ? 'шейдеры и живые анимации' : 'шейдеры включены')
@@ -1577,6 +1607,107 @@
     setTimeout(close, duration);
   }
 
+  function renderUpdateUi() {
+    const update = state.update;
+    const available = Boolean(update?.available);
+    if (els.updatePill) {
+      els.updatePill.classList.toggle('hidden', !available);
+      els.updatePill.disabled = state.updateBusy;
+      if (available) {
+        const percent = state.updateProgress?.percent;
+        els.updatePill.textContent = state.updateBusy
+          ? (Number.isFinite(percent) ? `ОБНОВЛЕНИЕ ${percent}%` : 'ОБНОВЛЕНИЕ...')
+          : `ОБНОВИТЬ ${update.latest}`;
+      }
+    }
+    if (els.updateRowTitle) {
+      els.updateRowTitle.textContent = available ? `Обновить до ${update.latest}` : 'Обновить лаунчер';
+    }
+    if (els.updateRowSub) {
+      if (state.updateBusy) {
+        const percent = state.updateProgress?.percent;
+        els.updateRowSub.textContent = Number.isFinite(percent)
+          ? `Скачивание обновления: ${percent}%`
+          : 'Скачивание обновления...';
+      } else if (available) {
+        els.updateRowSub.textContent = 'Скачать установщик с GitHub и обновить лаунчер';
+      } else {
+        els.updateRowSub.textContent = update?.current
+          ? `Установлена версия ${update.current}`
+          : 'Проверить новую версию на GitHub';
+      }
+    }
+  }
+
+  async function checkUpdate({ silent = false } = {}) {
+    if (!api?.checkUpdate) return null;
+    try {
+      const result = await api.checkUpdate();
+      state.update = result?.ok ? result : null;
+      renderUpdateUi();
+      if (!result?.ok) {
+        if (!silent) showToast('error', 'Не удалось проверить обновление', result?.error || 'GitHub недоступен.');
+        return null;
+      }
+      if (result.available && !state.updateNotified) {
+        state.updateNotified = true;
+        showToast(
+          'info',
+          `Доступно обновление ${result.latest}`,
+          'Открой «Настройки» → «Обновить лаунчер» или нажми кнопку внизу.',
+          9000,
+        );
+      } else if (!result.available && !silent) {
+        showToast('success', 'Обновлений нет', `Установлена последняя версия ${result.current}.`);
+      }
+      return result;
+    } catch (error) {
+      if (!silent) showToast('error', 'Не удалось проверить обновление', error?.message || String(error));
+      return null;
+    }
+  }
+
+  async function startUpdate() {
+    if (state.updateBusy) return;
+    if (!state.update?.available) {
+      const result = await checkUpdate();
+      if (!result?.available) return;
+    }
+    const platform = state.bootstrap?.app?.platform || api.platform;
+    if (platform !== 'win32') {
+      try {
+        const url = await api.updateReleasePage();
+        if (url) await api.openExternal(url);
+      } catch {
+        // ignore
+      }
+      showToast('info', 'Обновление', 'Автоустановка доступна в Windows. Открыл страницу релизов GitHub.');
+      return;
+    }
+    state.updateBusy = true;
+    state.updateProgress = { percent: 0 };
+    renderUpdateUi();
+    try {
+      const download = await api.downloadUpdate();
+      if (!download?.ok) throw new Error(download?.error || 'Не удалось скачать обновление');
+      showToast('success', 'Обновление скачано', `Запускаю установщик ${download.version || state.update.latest}...`, 9000);
+      const install = await api.installUpdate();
+      if (!install?.ok) throw new Error(install?.error || 'Не удалось запустить установщик');
+    } catch (error) {
+      showToast('error', 'Обновление не удалось', error?.message || String(error), 9000);
+    } finally {
+      state.updateBusy = false;
+      state.updateProgress = null;
+      renderUpdateUi();
+    }
+  }
+
+  function handleUpdateProgress(payload) {
+    if (!state.updateBusy) return;
+    state.updateProgress = payload && typeof payload === 'object' ? payload : null;
+    renderUpdateUi();
+  }
+
   function openConfirm(title, text, label, handler) {
     if (!els.confirmModal) return;
     els.confirmTitle.textContent = title;
@@ -1853,6 +1984,7 @@
 
     els.playButton?.addEventListener('click', () => startGame());
     els.serverPlayButton?.addEventListener('click', () => startGame());
+    els.updatePill?.addEventListener('click', () => { void startUpdate(); });
     els.cancelLaunch?.addEventListener('click', cancelLaunch);
     $('#confirmAction')?.addEventListener('click', async () => {
       const handler = state.confirmHandler;
@@ -1932,6 +2064,21 @@
         event.preventDefault();
         els.settingNick.blur();
       }
+    });
+
+    els.settingVersion?.addEventListener('change', () => {
+      const version = els.settingVersion.value;
+      const server = String(state.bootstrap?.version?.server || '26.4');
+      queueConfig({ version, versionPinned: true }, { immediate: true });
+      renderVersionUi();
+      showToast(
+        version === server ? 'success' : 'warning',
+        'Версия Minecraft',
+        version === server
+          ? `Выбрана ${version} — подходит для сервера «Урал».`
+          : `Выбрана ${version}. Сервер «Урал» работает на ${server}, для него нужна ${server}.`,
+        7000,
+      );
     });
 
     els.settingServer?.addEventListener('change', () => {
@@ -2070,6 +2217,10 @@
         break;
       case 'refresh-server':
         await pingServer({ manual: true });
+        break;
+      case 'check-update':
+        if (state.update?.available) await startUpdate();
+        else await checkUpdate();
         break;
       case 'verify-files':
         await verifyFiles();

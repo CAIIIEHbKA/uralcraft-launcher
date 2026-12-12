@@ -50,6 +50,12 @@ const { javaInfo } = require('./core/java');
 const { readLogs } = require('./core/logs');
 const { fetchAvatar } = require('./core/profile');
 const { shaderFilesStatus } = require('./core/mods');
+const {
+  checkForUpdate,
+  downloadUpdate,
+  launchUpdateInstaller,
+  releasePage,
+} = require('./core/updates');
 const { readJson, writeJsonAtomic, sleep } = require('./core/utils');
 
 const isDev = process.argv.includes('--dev');
@@ -238,8 +244,9 @@ function wireIpc() {
         arch: process.arch,
       },
       version: {
-        id: MC_VERSION,
-        label: `Minecraft ${MC_VERSION}`,
+        id: config.version || MC_VERSION,
+        label: `Minecraft ${config.version || MC_VERSION}`,
+        server: MC_VERSION,
       },
       config,
       firstRun: !fs.existsSync(CONFIG_PATH),
@@ -274,6 +281,46 @@ function wireIpc() {
     }
     return next;
   });
+
+  ipcMain.handle('updates:check', async () => {
+    try {
+      return await checkForUpdate({ currentVersion: APP_VERSION });
+    } catch (error) {
+      return { ok: false, error: error?.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('updates:download', async () => {
+    try {
+      const result = await downloadUpdate({
+        onProgress: (progress) => {
+          if (!mainWindow || mainWindow.isDestroyed()) return;
+          const total = Number(progress?.total) || 0;
+          const downloaded = Number(progress?.downloaded) || 0;
+          mainWindow.webContents.send('update:progress', {
+            downloaded,
+            total,
+            percent: total ? Math.min(100, Math.round((downloaded / total) * 100)) : 0,
+          });
+        },
+      });
+      return result;
+    } catch (error) {
+      return { ok: false, error: error?.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('updates:install', async () => {
+    try {
+      const result = launchUpdateInstaller();
+      setTimeout(() => app.quit(), 500);
+      return result;
+    } catch (error) {
+      return { ok: false, error: error?.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('updates:release-page', () => releasePage());
 
   ipcMain.handle('game:launch', async (_event, serverId) => {
     try {
