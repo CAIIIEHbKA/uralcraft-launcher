@@ -1,13 +1,22 @@
-# URALCRAFT Launcher 2.2.1
+# URALCRAFT Launcher 2.3.0
 
 Современный лаунчер Minecraft для сервера **CAIIIEHbKA & Friends**.  
-Windows 10/11 x64 · Minecraft **26.3** · Fabric · Java 25 · шейдеры · offline-аккаунт.
+Windows 10/11 x64 · Minecraft **26.4** · Fabric · Java 25 · шейдеры · offline-аккаунт.
 
 ![URALCRAFT Launcher](docs/preview-home.png)
 
+## Автообновление
+
+Начиная с 2.3.0 лаунчер сам проверяет `releases/latest` на GitHub. Если вышла
+новая версия, внизу появляется кнопка «ОБНОВИТЬ»: она скачивает установщик,
+проверяет SHA-256 из GitHub и запускает его.
+
+> У пользователей старой 2.2.1 автообновления ещё нет — им нужно один раз
+> скачать 2.3.0 вручную. Дальше обновления будут приходить сами.
+
 ## Что умеет
 
-- Запускает **Minecraft 26.3** с сервера `31.25.31.112:22222`.
+- Запускает **Minecraft 26.4** с сервера `31.25.31.112:22222`.
 - Сам скачивает клиент Mojang, библиотеки, ресурсы и **Temurin JRE 25**.
 - Поддерживает **Fabric + Sodium + Iris** и шейдерпак **Complementary Reimagined**.
 - Подбирает Sodium под установленный Iris по зависимости Modrinth, поэтому автообновление Sodium больше не ломает запуск.
@@ -48,8 +57,8 @@ Windows 10/11 x64 · Minecraft **26.3** · Fabric · Java 25 · шейдеры �
 ## Как поставить друзьям
 
 1. Взять из папки `release/` один из файлов:
-   - `URALCRAFT-Setup-2.2.1.exe` — обычный установщик;
-   - `URALCRAFT-Portable-2.2.1.exe` — портативная версия без установки.
+   - `URALCRAFT-Setup-2.3.0.exe` — обычный установщик;
+   - `URALCRAFT-Portable-2.3.0.exe` — портативная версия без установки.
 2. Запустить, ввести свой ник.
 3. Нажать **«Погнали»** и дождаться первой загрузки.
 4. Играть.
@@ -66,16 +75,16 @@ Windows 10/11 x64 · Minecraft **26.3** · Fabric · Java 25 · шейдеры �
 
 Готовые файлы лежат в `release/`:
 
-- `URALCRAFT-Setup-2.2.1.exe` — установщик;
-- `URALCRAFT-Portable-2.2.1.exe` — портативная версия;
-- `URALCRAFT-2.2.1-Windows.zip` — оба файла + короткая памятка.
+- `URALCRAFT-Setup-2.3.0.exe` — установщик;
+- `URALCRAFT-Portable-2.3.0.exe` — портативная версия;
+- `URALCRAFT-2.3.0-Windows.zip` — оба файла + короткая памятка.
 
 ## Что внутри
 
 - **Electron 45** — оболочка приложения.
 - **Нативный Node.js launcher core** — без сторонних «магических» библиотек:
   манифест Mojang, version JSON, rules, classpath, assets, natives, Java.
-- **Fabric Loader** — последняя стабильная версия для 26.3 (0.20.1).
+- **Fabric Loader** — последняя стабильная версия для 26.4 (0.20.1).
 - **Modrinth API** — Fabric API, Sodium, Iris, Cloth Config, RenderScale,
   EMF, ETF, Simple Voice Chat, Complementary Reimagined, Fresh Animations.
 - **Server List Ping** — честный статус каждого сервера в списке.
@@ -86,9 +95,9 @@ Windows 10/11 x64 · Minecraft **26.3** · Fabric · Java 25 · шейдеры �
 
 - Чистая установка с нуля: клиент, библиотеки, 5147 ресурсов, Java 25,
   Fabric, моды, шейдерпак и анимации скачались без ошибок.
-- Реальный запуск Minecraft 26.3: Fabric Loader, Sodium, Iris,
+- Реальный запуск Minecraft 26.4: Fabric Loader, Sodium, Iris,
   Complementary Reimagined и Fresh Animations загрузились.
-- Сквозной вход на локальный сервер 26.3:
+- Сквозной вход на локальный сервер 26.4:
   `CAIIIEHbKA joined the game`.
 - Публичный сервер `31.25.31.112:22222` отвечает статусом (MOTD, пинг,
   список игроков).
@@ -99,6 +108,7 @@ Windows 10/11 x64 · Minecraft **26.3** · Fabric · Java 25 · шейдеры �
 | Параметр | Что делает |
 | --- | --- |
 | Ник | имя игрока в игре |
+| Версия Minecraft | 26.4 по умолчанию; 26.3–26.1 можно выбрать для других серверов |
 | Серверы | список серверов, добавление/редактирование/удаление |
 | Автоподключение | сразу заходить на последний/выбранный сервер |
 | RAM | память для Minecraft (рекомендация зависит от объёма ПК) |
@@ -183,7 +193,7 @@ build/                   иконка приложения
 ```
 %APPDATA%\.uralcraft\
   game\          мир, моды, ресурспаки, настройки Minecraft
-  versions\      клиент 26.3 и Fabric-профиль
+  versions\      клиент 26.4 и Fabric-профиль
   libraries\     библиотеки
   assets\        ресурсы Mojang
   jre-25\        Java 25
@@ -198,7 +208,7 @@ build/                   иконка приложения
 ## Сервер
 
 
-- Версия: Minecraft **26.3**
+- Версия: Minecraft **26.4**
 - Мир: Terralith 2.6.5, старые постройки сохранены
 - 6 датапаков, PvP включён, сложность normal
 - `online-mode=false` — лицензия не нужна
@@ -207,4 +217,4 @@ build/                   иконка приложения
 ---
 
 Сделано для Сашеньки и его друзей.  
-URALCRAFT 2.2.1 · 2026
+URALCRAFT 2.3.0 · 2026

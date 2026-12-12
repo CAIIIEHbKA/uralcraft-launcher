@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('launcher', {
   verify: () => ipcRenderer.invoke('game:verify'),
   cancel: () => ipcRenderer.invoke('game:cancel'),
   runtime: () => ipcRenderer.invoke('game:runtime'),
+  checkUpdate: () => ipcRenderer.invoke('updates:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updates:download'),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
+  updateReleasePage: () => ipcRenderer.invoke('updates:release-page'),
   ping: (address, options) => ipcRenderer.invoke('server:ping', address, options),
   servers: () => ipcRenderer.invoke('servers:list'),
   addServer: (payload) => ipcRenderer.invoke('servers:add', payload),
@@ -40,4 +44,5 @@ contextBridge.exposeInMainWorld('launcher', {
   onLog: (callback) => subscribe('log:line', callback),
   onToast: (callback) => subscribe('toast', callback),
   onMaximized: (callback) => subscribe('window:maximized', callback),
+  onUpdateProgress: (callback) => subscribe('update:progress', callback),
 });

@@ -12,7 +12,7 @@ const APP_VERSION = (() => {
   }
 })();
 
-const MC_VERSION = '26.3';
+const MC_VERSION = '26.4';
 const DEFAULT_SERVER = '31.25.31.112:22222';
 const LAUNCHER_NAME = 'URALCRAFT';
 const USER_AGENT = `URALCRAFT/${APP_VERSION}`;
