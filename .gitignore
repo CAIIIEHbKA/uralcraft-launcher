@@ -1,5 +1,6 @@
 node_modules/
 release/
+release-win7/
 dist/
 *.log
 *.tmp
