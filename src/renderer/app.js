@@ -284,8 +284,8 @@
   }
 
   function renderVersionUi() {
-    const selected = String(state.config.version || state.bootstrap?.version?.id || '26.4');
-    const server = String(state.bootstrap?.version?.server || '26.4');
+    const selected = String(state.config.version || state.bootstrap?.version?.id || '26.4.1');
+    const server = String(state.bootstrap?.version?.server || '26.4.1');
     if (els.settingVersion) {
       if (!Array.from(els.settingVersion.options).some((option) => option.value === selected)) {
         const option = document.createElement('option');
@@ -405,7 +405,7 @@
     const animations = Boolean(state.config.animations);
     if (els.graphicsMode) els.graphicsMode.textContent = shaders ? 'SHADERS' : 'VANILLA';
     if (els.settingsGraphicsMode) els.settingsGraphicsMode.textContent = shaders ? 'SHADERS' : 'VANILLA';
-    if (els.heroGraphics) els.heroGraphics.textContent = shaders ? 'Sodium + Iris' : 'Minecraft 26.4';
+    if (els.heroGraphics) els.heroGraphics.textContent = shaders ? 'Sodium + Iris' : 'Minecraft 26.4.1';
     if (els.heroGraphicsSub) {
       els.heroGraphicsSub.textContent = shaders
         ? (animations ? 'шейдеры и живые анимации' : 'шейдеры включены')
@@ -2068,7 +2068,7 @@
 
     els.settingVersion?.addEventListener('change', () => {
       const version = els.settingVersion.value;
-      const server = String(state.bootstrap?.version?.server || '26.4');
+      const server = String(state.bootstrap?.version?.server || '26.4.1');
       queueConfig({ version, versionPinned: true }, { immediate: true });
       renderVersionUi();
       showToast(
