@@ -1,7 +1,7 @@
 {
   "name": "uralcraft-launcher",
   "productName": "URALCRAFT Launcher",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Современный лаунчер Minecraft для сервера CAIIIEHbKA & Friends",
   "main": "src/main/main.js",
   "author": "Sasha & Friends",
