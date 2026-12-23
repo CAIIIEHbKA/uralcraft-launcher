@@ -50,7 +50,7 @@ async function hashFileSha256(file) {
 
 async function checkForUpdate({ currentVersion = APP_VERSION, signal } = {}) {
   const current = cleanVersion(currentVersion);
-  const release = await fetchJson(RELEASES_API, {
+  const release = await fetchJson(`${RELEASES_API}?ts=${Date.now()}`, {
     timeout: 20000,
     signal,
     headers: {
@@ -135,20 +135,23 @@ async function downloadUpdate({ signal, onProgress } = {}) {
   return { ok: true, ...downloadedUpdate };
 }
 
-function launchUpdateInstaller() {
+function launchUpdateInstaller({ silent = true } = {}) {
   if (process.platform !== 'win32') {
     throw new Error('Автоустановка обновления доступна только в Windows');
   }
   if (!downloadedUpdate?.path || !fs.existsSync(downloadedUpdate.path)) {
     throw new Error('Установщик обновления не скачан');
   }
-  const child = spawn(downloadedUpdate.path, [], {
+  // NSIS assisted installer: /S installs silently, --force-run starts the new
+  // version right after the silent install finishes.
+  const args = silent ? ['/S', '--force-run'] : [];
+  const child = spawn(downloadedUpdate.path, args, {
     detached: true,
     stdio: 'ignore',
-    windowsHide: false,
+    windowsHide: silent,
   });
   child.unref();
-  return { ok: true, path: downloadedUpdate.path, version: downloadedUpdate.version };
+  return { ok: true, path: downloadedUpdate.path, version: downloadedUpdate.version, silent, args };
 }
 
 function releasePage() {

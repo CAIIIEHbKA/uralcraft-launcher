@@ -83,7 +83,7 @@
       'settingsRamMax', 'settingMinimize',
       'settingsGraphicsMode', 'settingShaders', 'settingAnimations', 'settingVoiceChat',
       'settingUpscale', 'settingUpscaleScale', 'settingsFsrValue',
-      'upscaleSliderWrap', 'themeOptions', 'settingThemeShortcut',
+      'upscaleSliderWrap', 'themeOptions', 'settingThemeShortcut', 'settingAutoUpdate',
       'javaStatusChip', 'saveChip',
       'logFilter', 'logAutoScroll', 'logTerminal', 'logEmpty', 'logLines',
       'logCount',
@@ -164,7 +164,7 @@
       window.__uralcraftShowView = (view) => showView(view);
       await pingServer({ initial: true });
       window.__uralcraftReady = true;
-      setTimeout(() => { void checkUpdate({ silent: true }); }, 1600);
+      setTimeout(() => { void checkUpdate({ silent: true, auto: true }); }, 1600);
 
       clearInterval(state.pingTimer);
       state.pingTimer = setInterval(() => {
@@ -324,6 +324,7 @@
     bindCheck(els.settingAutoConnect, config.autoConnect);
     bindCheck(els.settingMinimize, config.minimizeOnLaunch);
     bindCheck(els.settingThemeShortcut, config.themeShortcut);
+    bindCheck(els.settingAutoUpdate, config.autoUpdate !== false);
 
     if (els.settingShaders) els.settingShaders.disabled = false;
     if (els.homeFsrSwitch) els.homeFsrSwitch.classList.toggle('disabled', !config.shaders);
@@ -377,6 +378,7 @@
     if (els.settingVoiceChat) els.settingVoiceChat.checked = Boolean(config.voiceChat);
     if (els.settingUpscale) els.settingUpscale.checked = Boolean(config.upscale);
     if (els.settingThemeShortcut) els.settingThemeShortcut.checked = config.themeShortcut !== false;
+    if (els.settingAutoUpdate) els.settingAutoUpdate.checked = config.autoUpdate !== false;
     if (els.settingRam) {
       els.settingRam.value = String(config.ram || 8);
       setRangeFill(els.settingRam, Number(config.ram) || 8);
@@ -1188,6 +1190,10 @@
   }
 
   async function startGame(serverId = null) {
+    if (state.updateBusy) {
+      showToast('info', 'Обновление лаунчера', 'Скачиваю и устанавливаю новую версию — лаунчер сейчас перезапустится.');
+      return;
+    }
     if (state.busy) {
       showToast('info', 'Уже готовимся', 'Подожди немного или отмени загрузку.');
       return;
@@ -1639,7 +1645,7 @@
     }
   }
 
-  async function checkUpdate({ silent = false } = {}) {
+  async function checkUpdate({ silent = false, auto = false } = {}) {
     if (!api?.checkUpdate) return null;
     try {
       const result = await api.checkUpdate();
@@ -1649,15 +1655,37 @@
         if (!silent) showToast('error', 'Не удалось проверить обновление', result?.error || 'GitHub недоступен.');
         return null;
       }
-      if (result.available && !state.updateNotified) {
-        state.updateNotified = true;
-        showToast(
-          'info',
-          `Доступно обновление ${result.latest}`,
-          'Открой «Настройки» → «Обновить лаунчер» или нажми кнопку внизу.',
-          9000,
-        );
-      } else if (!result.available && !silent) {
+      if (result.available) {
+        const platform = state.bootstrap?.app?.platform || api.platform;
+        const canAuto = auto
+          && platform === 'win32'
+          && state.config.autoUpdate !== false
+          && !state.updateBusy
+          && !state.busy
+          && !state.running
+          && state.gameState?.status !== 'running'
+          && state.gameState?.status !== 'preparing';
+        if (canAuto) {
+          if (!state.updateNotified) {
+            state.updateNotified = true;
+            showToast(
+              'info',
+              `Вышло обновление ${result.latest}`,
+              'Скачиваю и установлю автоматически, лаунчер перезапустится сам.',
+              9000,
+            );
+          }
+          setTimeout(() => { void startUpdate({ auto: true }); }, 1200);
+        } else if (!state.updateNotified) {
+          state.updateNotified = true;
+          showToast(
+            'info',
+            `Доступно обновление ${result.latest}`,
+            'Открой «Настройки» → «Обновить лаунчер» или нажми кнопку внизу.',
+            9000,
+          );
+        }
+      } else if (!silent) {
         showToast('success', 'Обновлений нет', `Установлена последняя версия ${result.current}.`);
       }
       return result;
@@ -1667,7 +1695,7 @@
     }
   }
 
-  async function startUpdate() {
+  async function startUpdate({ auto = false } = {}) {
     if (state.updateBusy) return;
     if (!state.update?.available) {
       const result = await checkUpdate();
@@ -1684,14 +1712,24 @@
       showToast('info', 'Обновление', 'Автоустановка доступна в Windows. Открыл страницу релизов GitHub.');
       return;
     }
+    if (auto && (state.busy || state.running || state.gameState?.status === 'running' || state.gameState?.status === 'preparing')) {
+      return;
+    }
     state.updateBusy = true;
     state.updateProgress = { percent: 0 };
     renderUpdateUi();
     try {
       const download = await api.downloadUpdate();
       if (!download?.ok) throw new Error(download?.error || 'Не удалось скачать обновление');
-      showToast('success', 'Обновление скачано', `Запускаю установщик ${download.version || state.update.latest}...`, 9000);
-      const install = await api.installUpdate();
+      showToast(
+        'success',
+        'Обновление скачано',
+        auto
+          ? `Устанавливаю ${download.version || state.update.latest} и перезапускаю лаунчер...`
+          : `Устанавливаю ${download.version || state.update.latest}...`,
+        9000,
+      );
+      const install = await api.installUpdate({ silent: true });
       if (!install?.ok) throw new Error(install?.error || 'Не удалось запустить установщик');
     } catch (error) {
       showToast('error', 'Обновление не удалось', error?.message || String(error), 9000);
@@ -2022,6 +2060,7 @@
     bindCheckbox(els.settingAutoConnect, (value) => queueConfig({ autoConnect: value }, { immediate: true }));
     bindCheckbox(els.settingMinimize, (value) => queueConfig({ minimizeOnLaunch: value }, { immediate: true }));
     bindCheckbox(els.settingThemeShortcut, (value) => queueConfig({ themeShortcut: value }, { immediate: true }));
+    bindCheckbox(els.settingAutoUpdate, (value) => queueConfig({ autoUpdate: value }, { immediate: true }));
 
     bindSlider(els.homeRam, () => {
       const value = Number(els.homeRam.value);
@@ -2219,8 +2258,15 @@
         await pingServer({ manual: true });
         break;
       case 'check-update':
-        if (state.update?.available) await startUpdate();
-        else await checkUpdate();
+        if (state.update?.available) {
+          await startUpdate();
+        } else {
+          const result = await checkUpdate();
+          const platform = state.bootstrap?.app?.platform || api.platform;
+          if (result?.available && platform === 'win32' && state.config.autoUpdate !== false) {
+            await startUpdate({ auto: true });
+          }
+        }
         break;
       case 'verify-files':
         await verifyFiles();

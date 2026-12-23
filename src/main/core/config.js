@@ -29,7 +29,11 @@ function defaults() {
     autoConnect: true,
     shaders: false,
     animations: true,
-    voiceChat: true,
+    // Voice chat is opt-in: Simple Voice Chat 2.6.28+26.4.1 can crash the
+    // game on join when no microphone is available.
+    voiceChat: false,
+    voiceChatExplicit: false,
+    autoUpdate: true,
     upscale: false,
     upscaleScale: 75,
     theme: 'dark',
@@ -58,7 +62,16 @@ function fromDisk(raw, existed) {
   base.autoConnect = raw.auto_connect !== undefined ? Boolean(raw.auto_connect) : Boolean(raw.autoConnect ?? base.autoConnect);
   base.shaders = Boolean(raw.shaders ?? base.shaders);
   base.animations = Boolean(raw.animations ?? base.animations);
-  base.voiceChat = Boolean(raw.voice_chat ?? raw.voiceChat ?? base.voiceChat);
+  // 2.3.2: voice chat is off by default. Existing configs that never
+  // explicitly toggled it get it turned off once; an explicit choice made in
+  // the new version is kept via voiceChatExplicit.
+  base.voiceChatExplicit = raw.voiceChatExplicit === true;
+  base.voiceChat = base.voiceChatExplicit
+    ? Boolean(raw.voice_chat ?? raw.voiceChat ?? false)
+    : false;
+  base.autoUpdate = raw.auto_update !== undefined
+    ? Boolean(raw.auto_update)
+    : Boolean(raw.autoUpdate ?? base.autoUpdate);
   base.upscale = Boolean(raw.upscale ?? base.upscale);
   base.upscaleScale = Math.max(50, Math.min(100, Number(raw.upscale_scale ?? raw.upscaleScale ?? base.upscaleScale) || 75));
   base.theme = normalizeTheme(raw.theme || base.theme);
@@ -96,6 +109,10 @@ function toDisk(config) {
     shaders: config.shaders,
     animations: config.animations,
     voice_chat: config.voiceChat,
+    voiceChat: config.voiceChat,
+    voiceChatExplicit: config.voiceChatExplicit,
+    auto_update: config.autoUpdate,
+    autoUpdate: config.autoUpdate,
     upscale: config.upscale,
     upscale_scale: config.upscaleScale,
     // new keys
@@ -130,7 +147,11 @@ function saveConfig(patch = {}) {
   merged.autoConnect = Boolean(merged.autoConnect);
   merged.shaders = Boolean(merged.shaders);
   merged.animations = Boolean(merged.animations);
+  const voiceChatPatched = Object.prototype.hasOwnProperty.call(patch, 'voiceChat');
   merged.voiceChat = Boolean(merged.voiceChat);
+  if (voiceChatPatched) merged.voiceChatExplicit = true;
+  merged.voiceChatExplicit = Boolean(merged.voiceChatExplicit);
+  merged.autoUpdate = merged.autoUpdate !== false;
   merged.upscale = Boolean(merged.upscale);
   merged.themeShortcut = Boolean(merged.themeShortcut);
   merged.minimizeOnLaunch = Boolean(merged.minimizeOnLaunch);

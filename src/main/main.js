@@ -310,10 +310,11 @@ function wireIpc() {
     }
   });
 
-  ipcMain.handle('updates:install', async () => {
+  ipcMain.handle('updates:install', async (_event, options) => {
     try {
-      const result = launchUpdateInstaller();
-      setTimeout(() => app.quit(), 500);
+      const silent = options?.silent !== false;
+      const result = launchUpdateInstaller({ silent });
+      setTimeout(() => app.quit(), 900);
       return result;
     } catch (error) {
       return { ok: false, error: error?.message || String(error) };

@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('launcher', {
   runtime: () => ipcRenderer.invoke('game:runtime'),
   checkUpdate: () => ipcRenderer.invoke('updates:check'),
   downloadUpdate: () => ipcRenderer.invoke('updates:download'),
-  installUpdate: () => ipcRenderer.invoke('updates:install'),
+  installUpdate: (options) => ipcRenderer.invoke('updates:install', options),
   updateReleasePage: () => ipcRenderer.invoke('updates:release-page'),
   ping: (address, options) => ipcRenderer.invoke('server:ping', address, options),
   servers: () => ipcRenderer.invoke('servers:list'),
