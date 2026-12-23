@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -27,15 +28,30 @@ function assetSha256(asset) {
   return digest.startsWith('sha256:') ? digest.slice('sha256:'.length) : digest;
 }
 
-function chooseAsset(assets, version) {
+function isLegacyWindows() {
+  if (process.platform !== 'win32') return false;
+  const major = Number(String(os.release() || '').split('.')[0]);
+  return Number.isFinite(major) && major > 0 && major < 10;
+}
+
+function chooseAsset(assets, version, { legacyWindows = isLegacyWindows() } = {}) {
   const list = Array.isArray(assets) ? assets : [];
-  const exactSetup = list.find((asset) => asset?.name === `URALCRAFT-Setup-${version}.exe`);
+  // Windows 7/8 cannot run the Electron 45 build, so legacy systems must use
+  // the dedicated Electron 22 build and never download the regular Setup.
+  const prefix = legacyWindows ? 'URALCRAFT-Win7-' : 'URALCRAFT-';
+  const exactSetup = list.find((asset) => asset?.name === `${prefix}Setup-${version}.exe`);
   if (exactSetup) return exactSetup;
-  const setup = list.find((asset) => /^URALCRAFT-Setup-.*\.exe$/i.test(asset?.name || ''));
+  const setupRe = legacyWindows
+    ? /^URALCRAFT-Win7-Setup-.*\.exe$/i
+    : /^URALCRAFT-Setup-.*\.exe$/i;
+  const setup = list.find((asset) => setupRe.test(asset?.name || ''));
   if (setup) return setup;
   // Portable is a last-resort fallback. It can still be downloaded and
   // launched, but an installed copy should normally use the Setup asset.
-  return list.find((asset) => /^URALCRAFT-Portable-.*\.exe$/i.test(asset?.name || '')) || null;
+  const portableRe = legacyWindows
+    ? /^URALCRAFT-Win7-Portable-.*\.exe$/i
+    : /^URALCRAFT-Portable-.*\.exe$/i;
+  return list.find((asset) => portableRe.test(asset?.name || '')) || null;
 }
 
 async function hashFileSha256(file) {
@@ -62,8 +78,10 @@ async function checkForUpdate({ currentVersion = APP_VERSION, signal } = {}) {
   if (!semver.valid(latest)) {
     throw new Error('GitHub вернул релиз с некорректной версией');
   }
-  const available = semver.valid(current) ? semver.gt(latest, current) : true;
-  const asset = chooseAsset(release?.assets, latest);
+  const newer = semver.valid(current) ? semver.gt(latest, current) : true;
+  const legacyWindows = isLegacyWindows();
+  const asset = chooseAsset(release?.assets, latest, { legacyWindows });
+  const available = newer && Boolean(asset);
   const digest = asset ? assetSha256(asset) : null;
   const result = {
     ok: true,
@@ -164,6 +182,8 @@ module.exports = {
   RELEASES_PAGE,
   UPDATE_ASSET_RE,
   checkForUpdate,
+  chooseAsset,
+  isLegacyWindows,
   downloadUpdate,
   launchUpdateInstaller,
   hashFileSha256,

@@ -1,6 +1,16 @@
 'use strict';
 
 const crypto = require('crypto');
+
+// Electron 22 (the last version supporting Windows 7) ships Node 16, which
+// does not have a global fetch(). Polyfill it with undici when needed.
+if (typeof globalThis.fetch !== 'function') {
+  const undici = require('undici');
+  globalThis.fetch = undici.fetch;
+  if (typeof globalThis.Headers !== 'function') globalThis.Headers = undici.Headers;
+  if (typeof globalThis.Request !== 'function') globalThis.Request = undici.Request;
+  if (typeof globalThis.Response !== 'function') globalThis.Response = undici.Response;
+}
 const fs = require('fs');
 const https = require('https');
 const http = require('http');

@@ -1,0 +1,50 @@
+{
+  "appId": "ru.uralcraft.launcher.win7",
+  "productName": "URALCRAFT Launcher",
+  "copyright": "Sasha & Friends",
+  "asar": true,
+  "compression": "maximum",
+  "directories": {
+    "output": "release-win7",
+    "buildResources": "build"
+  },
+  "files": [
+    "src/**/*",
+    "assets/**/*",
+    "package.json",
+    "!**/*.map",
+    "!**/__pycache__/**"
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      },
+      {
+        "target": "portable",
+        "arch": [
+          "x64"
+        ]
+      }
+    ]
+  },
+  "nsis": {
+    "artifactName": "URALCRAFT-Win7-Setup-${version}.${ext}",
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "URALCRAFT",
+    "uninstallDisplayName": "URALCRAFT Launcher",
+    "deleteAppDataOnUninstall": false
+  },
+  "portable": {
+    "artifactName": "URALCRAFT-Win7-Portable-${version}.${ext}"
+  },
+  "electronVersion": "22.3.27"
+}

@@ -1,7 +1,7 @@
 {
   "name": "uralcraft-launcher",
   "productName": "URALCRAFT Launcher",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "description": "Современный лаунчер Minecraft для сервера CAIIIEHbKA & Friends",
   "main": "src/main/main.js",
   "author": "Sasha & Friends",
@@ -14,11 +14,13 @@
     "verify": "node scripts/verify-core.js",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --win nsis portable",
-    "dist:portable": "electron-builder --win portable"
+    "dist:portable": "electron-builder --win portable",
+    "dist:win7": "electron-builder --config electron-builder.win7.json --win nsis portable --publish never"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "semver": "^7.8.5"
+    "semver": "^7.8.5",
+    "undici": "^5.28.4"
   },
   "devDependencies": {
     "electron": "^45.0.0",
