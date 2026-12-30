@@ -283,6 +283,53 @@ class LauncherEngine extends EventEmitter {
     }
   }
 
+  async refreshMods() {
+    this.assertFree();
+    const config = getConfig();
+    const gameVersion = config.version || MC_VERSION;
+    this.busy = true;
+    this.mode = 'mods';
+    this.cancelled = false;
+    this.controller = new AbortController();
+    const signal = this.controller.signal;
+    const log = (message, level) => this.log(message, level);
+    try {
+      this.log('Проверяю обновления модов...', 'accent');
+      if (config.shaders) {
+        await ensureShaderMods(gameVersion, { signal, force: true, log });
+      } else {
+        try {
+          await ensureShaderMods(gameVersion, {
+            enabled: false,
+            repairExisting: true,
+            signal,
+            force: true,
+            log,
+          });
+        } catch (error) {
+          if (signal.aborted) throw abortError();
+          this.log(`Не удалось проверить совместимость Sodium/Iris: ${error.message}`, 'warn');
+        }
+      }
+      await ensureVoiceChat(gameVersion, { enabled: config.voiceChat, signal, force: true, log });
+      if (config.shaders) await ensureShaderPack(gameVersion, { signal, force: true, log });
+      await ensureAnimations(gameVersion, { enabled: config.animations, signal, force: true, log });
+      this.log('Проверка модов завершена', 'ok');
+      return { ok: true };
+    } catch (error) {
+      if (signal.aborted) {
+        this.log('Проверка модов отменена', 'warn');
+        return { ok: false, cancelled: true };
+      }
+      this.log(error.message || String(error), 'error');
+      return { ok: false, error: error.message || String(error) };
+    } finally {
+      this.busy = false;
+      this.mode = null;
+      this.controller = null;
+    }
+  }
+
   async prepareAndLaunch(config, nick, server, { verify = false, dryRun = false, serverId = null } = {}) {
     const signal = this.controller.signal;
     const versionLabel = config.version || MC_VERSION;
@@ -304,9 +351,24 @@ class LauncherEngine extends EventEmitter {
       promise.catch(() => {});
       return promise;
     };
+    const bufferedLogger = () => {
+      const entries = [];
+      return {
+        log: (message, level) => entries.push({ message, level }),
+        flush: () => {
+          for (const entry of entries.splice(0)) this.log(entry.message, entry.level);
+        },
+      };
+    };
+    const javaLogger = bufferedLogger();
+    const shaderModsLogger = bufferedLogger();
+    const shaderPackLogger = bufferedLogger();
+    const voiceChatLogger = bufferedLogger();
+    const animationsLogger = bufferedLogger();
+
     const javaPromise = trackBackground(ensureJava(javaMajor, {
       signal,
-      log: (message, level) => this.log(message, level),
+      log: javaLogger.log,
       onProgress: (progress) => {
         if (this.phase === 'java') {
           this.setPhase('java', Math.max(0.05, progress.progress || 0), progress.detail || `Java ${javaMajor}`, {}, false);
@@ -320,7 +382,7 @@ class LauncherEngine extends EventEmitter {
       shaderModsPromise = trackBackground(ensureShaderMods(vanilla.id, {
         signal,
         force: verify,
-        log: (message, level) => this.log(message, level),
+        log: shaderModsLogger.log,
         onProgress: (progress) => {
           if (this.phase === 'mods') {
             const fraction = progress.total ? progress.index / progress.total : 0.5;
@@ -331,7 +393,7 @@ class LauncherEngine extends EventEmitter {
       shaderPackPromise = trackBackground(ensureShaderPack(vanilla.id, {
         signal,
         force: verify,
-        log: (message, level) => this.log(message, level),
+        log: shaderPackLogger.log,
         onProgress: (progress) => {
           if (this.phase === 'shaderpack') {
             this.setPhase('shaderpack', 0.3, progress.detail || 'Шейдерпак...', {}, false);
@@ -344,7 +406,7 @@ class LauncherEngine extends EventEmitter {
         enabled: true,
         signal,
         force: verify,
-        log: (message, level) => this.log(message, level),
+        log: voiceChatLogger.log,
         onProgress: (progress) => {
           if (this.phase === 'mods') {
             this.setPhase('mods', config.shaders ? 0.96 : 0.5, progress.detail || 'Simple Voice Chat...', {}, false);
@@ -356,7 +418,7 @@ class LauncherEngine extends EventEmitter {
       enabled: config.animations,
       signal,
       force: verify,
-      log: (message, level) => this.log(message, level),
+      log: animationsLogger.log,
       onProgress: (progress) => {
         if (this.phase === 'animations') {
           this.setPhase('animations', 0.4, progress.detail || 'Анимации мобов...', {}, false);
@@ -448,7 +510,12 @@ class LauncherEngine extends EventEmitter {
     }
 
     this.setPhase('java', 0, `Ищу Java ${javaMajor}...`, {}, true);
-    const javaPath = await javaPromise;
+    let javaPath;
+    try {
+      javaPath = await javaPromise;
+    } finally {
+      javaLogger.flush();
+    }
     this.setPhase('java', 1, `Java ${javaMajor} готова`, {}, true);
 
     if (!config.voiceChat) {
@@ -461,7 +528,11 @@ class LauncherEngine extends EventEmitter {
     if (config.shaders || config.voiceChat) {
       this.setPhase('mods', 0.05, config.shaders ? 'Проверяю моды...' : 'Проверяю Simple Voice Chat...', {}, true);
       if (config.shaders) {
-        await shaderModsPromise;
+        try {
+          await shaderModsPromise;
+        } finally {
+          shaderModsLogger.flush();
+        }
       } else {
         // Fabric still loads Sodium/Iris from the mods folder even with the
         // shader toggle off. Check the installed pair and repair it only if
@@ -479,21 +550,37 @@ class LauncherEngine extends EventEmitter {
           this.log(`Не удалось проверить совместимость Sodium/Iris: ${error.message}`, 'warn');
         }
       }
-      if (config.voiceChat) await voiceChatPromise;
+      if (config.voiceChat) {
+        try {
+          await voiceChatPromise;
+        } finally {
+          voiceChatLogger.flush();
+        }
+      }
       this.setPhase('mods', 1, config.voiceChat
         ? (config.shaders ? 'Моды готовы' : 'Simple Voice Chat готов')
         : 'Simple Voice Chat выключен', {}, true);
 
       if (config.shaders) {
         this.setPhase('shaderpack', 0.3, 'Шейдерпак...', {}, true);
-        const pack = await shaderPackPromise;
+        let pack;
+        try {
+          pack = await shaderPackPromise;
+        } finally {
+          shaderPackLogger.flush();
+        }
         setIrisShaderPack(pack);
         this.setPhase('shaderpack', 1, `Шейдерпак: ${pack}`, {}, true);
       }
     }
 
     this.setPhase('animations', 0, config.animations ? 'Проверяю анимации мобов...' : 'Отключаю анимации мобов...', {}, true);
-    const animations = await animationsPromise;
+    let animations;
+    try {
+      animations = await animationsPromise;
+    } finally {
+      animationsLogger.flush();
+    }
     setRenderScale(Boolean(config.upscale && config.shaders), config.upscaleScale);
     this.setPhase('animations', 1, animations ? `Анимации: ${animations}` : 'Анимации выключены', {}, true);
 

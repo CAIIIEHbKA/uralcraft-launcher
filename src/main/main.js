@@ -346,6 +346,14 @@ function wireIpc() {
   ipcMain.handle('game:cancel', () => ({ ok: engine.cancel() }));
   ipcMain.handle('game:runtime', () => engine.getRuntime());
 
+  ipcMain.handle('mods:check-updates', async () => {
+    try {
+      return await engine.refreshMods();
+    } catch (error) {
+      return { ok: false, error: error?.message || String(error) };
+    }
+  });
+
   ipcMain.handle('servers:list', () => getServerStore());
 
   ipcMain.handle('servers:add', (_event, payload) => {

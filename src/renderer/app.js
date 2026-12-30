@@ -159,8 +159,8 @@
       renderGraphicsUI();
       updateMaximizeIcon(await api.win.isMaximized());
       setBoot(88, 'Загружаю аватар и скины...');
-      updateAvatar();
       await initSkins();
+      updateAvatar();
       showView(state.view, { silent: true });
       els.saveChip?.classList.add('hidden');
       setBoot(100, 'Готово');
@@ -184,7 +184,7 @@
         if (state.view === 'server') {
           refreshAllServers({ silent: true });
           pingServer({ silent: true });
-        } else if (state.view === 'home') {
+        } else if (state.view === 'home' || state.view === 'settings') {
           pingServer({ silent: true });
         }
       }, 90000);
@@ -732,7 +732,10 @@
     for (const section of $$('.view')) {
       section.classList.toggle('active', section.dataset.view === next);
     }
-    if (next === 'settings') syncSettingsForm();
+    if (next === 'settings') {
+      syncSettingsForm();
+      if (!state.server || Date.now() - state.serverCheckedAt > 15000) pingServer({ silent: true });
+    }
     if (next === 'logs') {
       loadLogs();
       renderLogs();
@@ -1206,6 +1209,35 @@
     if (els.statusbarProgress) els.statusbarProgress.style.width = `${percent}%`;
   }
 
+  async function hasAudioInputDevice() {
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) return true;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      if (!Array.isArray(devices) || !devices.length) return true;
+      return devices.some((device) => device.kind === 'audioinput');
+    } catch {
+      return true;
+    }
+  }
+
+  async function handleVoiceChatToggle(value) {
+    if (value) {
+      const hasMic = await hasAudioInputDevice();
+      if (!hasMic) {
+        if (els.homeVoiceChat) els.homeVoiceChat.checked = false;
+        if (els.settingVoiceChat) els.settingVoiceChat.checked = false;
+        showToast(
+          'warning',
+          'Микрофон не найден',
+          'Голосовой чат выключен, чтобы Minecraft 26.4.1 не падал без микрофона.',
+          7000,
+        );
+        return;
+      }
+    }
+    queueConfig({ voiceChat: value }, { immediate: true });
+  }
+
   async function startGame(serverId = null) {
     if (state.updateBusy) {
       showToast('info', 'Обновление лаунчера', 'Скачиваю и устанавливаю новую версию — лаунчер сейчас перезапустится.');
@@ -1236,6 +1268,22 @@
       showToast('error', 'Неверный адрес сервера', 'Открой список серверов и исправь адрес.');
       showView('server');
       return;
+    }
+
+    if (state.config.voiceChat) {
+      const hasMic = await hasAudioInputDevice();
+      if (!hasMic) {
+        const savedConfig = await api.saveConfig({ voiceChat: false });
+        state.config = { ...savedConfig };
+        applyConfigToUI();
+        syncSettingsForm();
+        showToast(
+          'warning',
+          'Голосовой чат выключен',
+          'Микрофон не найден — запускаю Minecraft без голосового чата, чтобы игра не упала.',
+          7000,
+        );
+      }
     }
 
     state.config.nick = nick;
@@ -1314,6 +1362,25 @@
   /* ----------------------------------------------------------------------- */
 
   const avatarCache = new Map();
+  let avatarRequestSeq = 0;
+
+  function skinFaceDataUrl(id) {
+    const preset = state.skins.find((item) => item.id === id);
+    const img = state.skinImages.get(id);
+    if (!preset || !img) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.drawImage(img, 8, 8, 8, 8, 0, 0, 128, 128);
+    if (img.naturalHeight > 32) {
+      ctx.drawImage(img, 40, 8, 8, 8, 0, 0, 128, 128);
+    }
+    return canvas.toDataURL('image/png');
+  }
 
   function hashText(value) {
     let hash = 2166136261;
@@ -1403,7 +1470,19 @@
   }
 
   async function updateAvatar() {
+    const seq = ++avatarRequestSeq;
     const nick = state.config.nick || 'Steve';
+    const activeFace = state.config.skin ? skinFaceDataUrl(state.config.skin) : null;
+    if (activeFace) {
+      state.avatarFallback = activeFace;
+      state.avatarRemote = activeFace;
+      for (const image of $$('[data-avatar]')) {
+        image.onerror = null;
+        image.src = activeFace;
+      }
+      return;
+    }
+
     state.avatarFallback = fallbackAvatarDataUrl(nick);
     for (const image of $$('[data-avatar]')) {
       image.src = state.avatarFallback;
@@ -1414,6 +1493,7 @@
     }
     try {
       const remote = await api.getAvatar(nick);
+      if (seq !== avatarRequestSeq) return;
       if (remote && remote.startsWith('data:image/')) {
         state.avatarRemote = remote;
         for (const image of $$('[data-avatar]')) image.src = remote;
@@ -1652,6 +1732,7 @@
       const saved = await api.saveConfig({ skin: preset.id });
       state.config = { ...saved };
       renderSkinsView();
+      updateAvatar();
       showToast('success', 'Скин применён', `«${preset.name}» теперь виден всем на сервере — с любого лаунчера.`);
     } catch (error) {
       showToast('error', 'Не удалось применить скин', error?.message || String(error));
@@ -2306,11 +2387,11 @@
 
     bindCheckbox(els.homeShaders, (value) => queueConfig({ shaders: value }, { immediate: true }));
     bindCheckbox(els.homeAnimations, (value) => queueConfig({ animations: value }, { immediate: true }));
-    bindCheckbox(els.homeVoiceChat, (value) => queueConfig({ voiceChat: value }, { immediate: true }));
+    bindCheckbox(els.homeVoiceChat, (value) => { void handleVoiceChatToggle(value); });
     bindCheckbox(els.homeFsr, (value) => queueConfig({ upscale: value }, { immediate: true }));
     bindCheckbox(els.settingShaders, (value) => queueConfig({ shaders: value }, { immediate: true }));
     bindCheckbox(els.settingAnimations, (value) => queueConfig({ animations: value }, { immediate: true }));
-    bindCheckbox(els.settingVoiceChat, (value) => queueConfig({ voiceChat: value }, { immediate: true }));
+    bindCheckbox(els.settingVoiceChat, (value) => { void handleVoiceChatToggle(value); });
     bindCheckbox(els.settingUpscale, (value) => queueConfig({ upscale: value }, { immediate: true }));
     bindCheckbox(els.settingAutoConnect, (value) => queueConfig({ autoConnect: value }, { immediate: true }));
     bindCheckbox(els.settingMinimize, (value) => queueConfig({ minimizeOnLaunch: value }, { immediate: true }));
@@ -2529,6 +2610,29 @@
       case 'apply-skin':
         await applySelectedSkin();
         break;
+      case 'check-mod-updates': {
+        if (state.busy || state.running) {
+          showToast('info', 'Подожди', 'Проверка модов доступна, когда Minecraft не запущен и подготовка не идёт.');
+          break;
+        }
+        state.busy = true;
+        renderPlayState();
+        showToast('info', 'Проверяю моды', 'Сбрасываю кэш и сверяю версии с Modrinth...');
+        try {
+          const result = await api.checkModUpdates();
+          if (result?.ok) {
+            showToast('success', 'Моды проверены', 'Версии с Modrinth проверены заново.');
+          } else if (!result?.cancelled) {
+            showToast('error', 'Не удалось проверить моды', result?.error || 'Открой логи для подробностей.');
+          }
+        } catch (error) {
+          showToast('error', 'Не удалось проверить моды', error?.message || String(error));
+        } finally {
+          state.busy = false;
+          renderPlayState();
+        }
+        break;
+      }
       case 'verify-files':
         await verifyFiles();
         break;

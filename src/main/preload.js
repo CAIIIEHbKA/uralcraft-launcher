@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('launcher', {
   verify: () => ipcRenderer.invoke('game:verify'),
   cancel: () => ipcRenderer.invoke('game:cancel'),
   runtime: () => ipcRenderer.invoke('game:runtime'),
+  checkModUpdates: () => ipcRenderer.invoke('mods:check-updates'),
   checkUpdate: (options) => ipcRenderer.invoke('updates:check', options || {}),
   downloadUpdate: () => ipcRenderer.invoke('updates:download'),
   installUpdate: (options) => ipcRenderer.invoke('updates:install', options),

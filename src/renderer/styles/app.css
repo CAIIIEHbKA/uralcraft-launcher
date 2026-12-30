@@ -1135,6 +1135,37 @@ input:focus-visible {
     linear-gradient(180deg, rgba(247, 243, 236, 0.22) 0%, transparent 35%);
 }
 
+[data-theme="light"] .hero-copy p {
+  color: rgba(26, 27, 32, 0.72);
+}
+
+[data-theme="light"] .hero-kicker {
+  color: #c95712;
+}
+
+[data-theme="light"] .hero-copy h2 {
+  color: #1a1b20;
+}
+
+[data-theme="light"] .hero-copy h2 span {
+  background: linear-gradient(100deg, #f08a2f 0%, #e9721f 48%, #c9530b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="light"] .badge {
+  border-color: rgba(37, 32, 24, 0.12);
+  background: rgba(255, 255, 255, 0.5);
+  color: rgba(26, 27, 32, 0.68);
+}
+
+[data-theme="light"] .badge.badge-soft {
+  border-color: rgba(233, 114, 31, 0.24);
+  background: rgba(233, 114, 31, 0.1);
+  color: #bf520d;
+}
+
 [data-theme="light"] .hero-grid-lines {
   background-image:
     linear-gradient(rgba(37, 32, 24, 0.06) 1px, transparent 1px),
@@ -1405,6 +1436,26 @@ input:focus-visible {
 
 .hero-server:hover .hero-server-text b {
   color: #ffb15c;
+}
+
+[data-theme="light"] .hero-server {
+  color: #1a1b20;
+}
+
+[data-theme="light"] .hero-server .status-dot {
+  box-shadow: 0 0 0 4px rgba(37, 32, 24, 0.06);
+}
+
+[data-theme="light"] .hero-server-text b {
+  color: #1a1b20;
+}
+
+[data-theme="light"] .hero-server-text span {
+  color: rgba(26, 27, 32, 0.62);
+}
+
+[data-theme="light"] .hero-server:hover .hero-server-text b {
+  color: #c95712;
 }
 
 .float-chip {
@@ -2645,7 +2696,34 @@ input:focus-visible {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  color-scheme: dark;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.field select option {
+  background-color: #141822;
+  color: #f5f2ea;
+}
+
+.field select option:checked,
+.field select option:hover {
+  background-color: #332318;
+  color: #ffd19a;
+}
+
+[data-theme="light"] .field select {
+  color-scheme: light;
+}
+
+[data-theme="light"] .field select option {
+  background-color: #fffdf9;
+  color: #1a1b20;
+}
+
+[data-theme="light"] .field select option:checked,
+[data-theme="light"] .field select option:hover {
+  background-color: #ffe2c8;
+  color: #7a2f00;
 }
 
 .field select:focus {
@@ -3258,6 +3336,62 @@ input:focus-visible {
 .log-empty b {
   color: #9aa2af;
   font-size: 11px;
+}
+
+[data-theme="light"] .log-terminal {
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(233, 114, 31, 0.06), transparent 42%),
+    #fffdf9;
+}
+
+[data-theme="light"] .log-terminal::-webkit-scrollbar-thumb {
+  background: rgba(37, 32, 24, 0.18);
+}
+
+[data-theme="light"] .log-time {
+  color: #9a9ba2;
+}
+
+[data-theme="light"] .log-source {
+  color: #7a7d85;
+}
+
+[data-theme="light"] .log-message {
+  color: #3b3c43;
+}
+
+[data-theme="light"] .log-line.accent .log-message {
+  color: #c95712;
+}
+
+[data-theme="light"] .log-line.ok .log-message {
+  color: #1c8a5c;
+}
+
+[data-theme="light"] .log-line.warn .log-message {
+  color: #9a6a00;
+}
+
+[data-theme="light"] .log-line.error .log-message {
+  color: #c0392b;
+}
+
+[data-theme="light"] .log-line.game .log-message {
+  color: #3d6bb3;
+}
+
+[data-theme="light"] .log-line.game .log-source {
+  color: #5c7fab;
+}
+
+[data-theme="light"] .log-empty .empty-icon {
+  color: #8a8d96;
+  border-color: var(--line);
+  background: var(--soft-bg);
+}
+
+[data-theme="light"] .log-empty b {
+  color: #3b3c43;
 }
 
 .log-empty p {

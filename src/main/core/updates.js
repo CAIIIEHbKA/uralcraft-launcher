@@ -81,14 +81,28 @@ async function checkForUpdate({ currentVersion = APP_VERSION, signal, force = fa
     return result;
   }
 
-  const release = await fetchJson(RELEASES_API, {
-    timeout: 20000,
-    signal,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-  });
+  let release;
+  try {
+    release = await fetchJson(RELEASES_API, {
+      timeout: 20000,
+      signal,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    // Offline / GitHub unavailable: use the last successful check if it is
+    // for the same version, so the launcher still knows about known updates.
+    if (cached?.result && cached.current === current) {
+      const result = { ...cached.result, fromCache: true, stale: true, ok: true };
+      pendingUpdate = result.available && result.asset ? result : null;
+      if (!result.available) downloadedUpdate = null;
+      return result;
+    }
+    throw error;
+  }
   const latest = cleanVersion(release?.tag_name || release?.name);
   if (!semver.valid(latest)) {
     throw new Error('GitHub вернул релиз с некорректной версией');
