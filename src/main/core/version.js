@@ -12,6 +12,7 @@ const {
   NATIVES_DIR,
   NATIVE_SUBDIRS,
   ASSET_CACHE_PATH,
+  CACHE_DIR,
 } = require('./paths');
 const {
   downloadFile,
@@ -28,11 +29,27 @@ const {
   humanBytes,
 } = require('./utils');
 
+const VERSION_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const ASSETS_STATE_TTL_MS = 24 * 60 * 60 * 1000;
+
 function cachedVersionPath(id) {
   return path.join(VERSIONS_DIR, id, `${id}.json`);
 }
 
-async function fetchVersion(versionId = MC_VERSION, { signal, log } = {}) {
+async function fetchVersion(versionId = MC_VERSION, { signal, log, force = false } = {}) {
+  const cachedPath = cachedVersionPath(versionId);
+  const cachedProfile = readJson(cachedPath, null);
+  if (!force && cachedProfile?.id && Array.isArray(cachedProfile.libraries)) {
+    try {
+      const stat = fs.statSync(cachedPath);
+      if (Date.now() - stat.mtimeMs < VERSION_CACHE_TTL_MS) {
+        return cachedProfile;
+      }
+    } catch {
+      // fall through to network refresh
+    }
+  }
+
   let entry = null;
   let manifest = null;
   try {
@@ -55,10 +72,9 @@ async function fetchVersion(versionId = MC_VERSION, { signal, log } = {}) {
     return version;
   }
 
-  const cached = readJson(cachedVersionPath(versionId), null);
-  if (cached && cached.id) {
-    if (log) log(`Использую сохранённый профиль Minecraft ${cached.id}`, 'warn');
-    return cached;
+  if (cachedProfile && cachedProfile.id) {
+    if (log) log(`Использую сохранённый профиль Minecraft ${cachedProfile.id}`, 'warn');
+    return cachedProfile;
   }
   throw new Error(`Не удалось получить Minecraft ${versionId}. Проверь интернет.`);
 }
@@ -175,12 +191,14 @@ async function ensureLibraries(version, { signal, onProgress, log, verify = fals
   const totalBytes = allowed.reduce((sum, item) => sum + (Number(item.artifact.size) || 0), 0);
   let bytesDone = 0;
   let done = 0;
-  const classpath = [];
-  const nativeJars = [];
+  const classpath = new Array(allowed.length);
+  const nativeJars = new Set();
 
-  for (const item of allowed) {
+  // Warm launch: existing files only cost a stat. First install benefits from
+  // parallel downloads (8 at a time) instead of waiting for each jar in turn.
+  await runPool(allowed, async (item, index) => {
     const { lib, artifact } = item;
-    if (!artifact.path) continue;
+    if (!artifact.path) return;
     const dest = path.join(LIBRARIES_DIR, artifact.path);
     await downloadFile({
       url: artifact.url,
@@ -191,9 +209,9 @@ async function ensureLibraries(version, { signal, onProgress, log, verify = fals
       verifySha1: verify,
       timeout: 120000,
     });
-    classpath.push(dest);
+    classpath[index] = dest;
     if (nativeMatchesPlatform(artifact.path) || nativeMatchesPlatform(lib.name)) {
-      if (!nativeJars.includes(dest)) nativeJars.push(dest);
+      nativeJars.add(dest);
     }
 
     const classifier = classifierNativeForPlatform(lib);
@@ -210,7 +228,7 @@ async function ensureLibraries(version, { signal, onProgress, log, verify = fals
           verifySha1: verify,
           timeout: 120000,
         });
-        if (!nativeJars.includes(classifierDest)) nativeJars.push(classifierDest);
+        nativeJars.add(classifierDest);
       }
     }
 
@@ -226,11 +244,12 @@ async function ensureLibraries(version, { signal, onProgress, log, verify = fals
       });
     }
     throwIfAborted(signal);
-  }
+  }, 8, signal);
 
-  await prepareNatives(nativeJars, nativeKey || version.id, { log });
-  if (log) log(`Библиотеки готовы: ${classpath.length} файлов`, 'ok');
-  return classpath;
+  const classpathList = classpath.filter(Boolean);
+  await prepareNatives(Array.from(nativeJars), nativeKey || version.id, { log });
+  if (log) log(`Библиотеки готовы: ${classpathList.length} файлов`, 'ok');
+  return classpathList;
 }
 
 async function ensureAssets(version, { signal, onProgress, log, verify = false } = {}) {
@@ -239,6 +258,22 @@ async function ensureAssets(version, { signal, onProgress, log, verify = false }
   const indexDir = path.join(ASSETS_DIR, 'indexes');
   const indexPath = path.join(indexDir, `${indexInfo.id}.json`);
   fs.mkdirSync(indexDir, { recursive: true });
+
+  // Fast path: on a normal launch trust a recent successful asset check instead
+  // of stat-ing all ~5400 objects (and rewriting asset-cache.json) every time.
+  const assetsStatePath = path.join(CACHE_DIR, 'assets-state.json');
+  const assetsState = readJson(assetsStatePath, null);
+  const assetStateKey = `${indexInfo.id}:${indexInfo.sha1 || ''}`;
+  if (!verify
+    && assetsState?.key === assetStateKey
+    && Number(assetsState.at)
+    && Date.now() - Number(assetsState.at) < ASSETS_STATE_TTL_MS
+    && fs.existsSync(indexPath)
+    && fs.existsSync(path.join(ASSETS_DIR, 'objects'))) {
+    if (log) log(`Ресурсы готовы: ${assetsState.count} объектов (кэш)`, 'ok');
+    return { count: Number(assetsState.count) || 0, bytes: Number(assetsState.bytes) || 0, cached: true };
+  }
+
   await downloadFile({
     url: indexInfo.url,
     dest: indexPath,
@@ -259,6 +294,7 @@ async function ensureAssets(version, { signal, onProgress, log, verify = false }
   const objects = Array.from(unique.values());
   const cache = readJson(ASSET_CACHE_PATH, {});
   const validCache = cache && typeof cache === 'object' ? cache : {};
+  let cacheDirty = !fs.existsSync(ASSET_CACHE_PATH);
   const bytesTotal = objects.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
   let done = 0;
   let bytesDone = 0;
@@ -311,7 +347,12 @@ async function ensureAssets(version, { signal, onProgress, log, verify = false }
       const stat = await fs.promises.stat(dest);
       // The old Python launcher stores seconds; keeping the same unit makes
       // the shared %APPDATA%\.uralcraft cache fully compatible.
-      validCache[hash] = { size: stat.size, mtime: Math.floor(stat.mtimeMs / 1000) };
+      const entry = { size: stat.size, mtime: Math.floor(stat.mtimeMs / 1000) };
+      const prev = validCache[hash];
+      if (!prev || prev.size !== entry.size || prev.mtime !== entry.mtime) {
+        validCache[hash] = entry;
+        cacheDirty = true;
+      }
     } catch {
       // ignore
     }
@@ -320,7 +361,18 @@ async function ensureAssets(version, { signal, onProgress, log, verify = false }
     report(done === objects.length);
   }, 24, signal);
 
-  writeJsonAtomic(ASSET_CACHE_PATH, validCache);
+  if (cacheDirty) writeJsonAtomic(ASSET_CACHE_PATH, validCache);
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    writeJsonAtomic(assetsStatePath, {
+      key: assetStateKey,
+      count: objects.length,
+      bytes: bytesTotal,
+      at: Date.now(),
+    });
+  } catch {
+    // The fast-path hint must never fail the launch.
+  }
   report(true);
   if (log) log(`Ресурсы готовы: ${objects.length} объектов`, 'ok');
   return { count: objects.length, bytes: bytesTotal };

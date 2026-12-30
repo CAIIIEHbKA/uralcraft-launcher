@@ -173,14 +173,21 @@
       window.__uralcraftShowView = (view) => showView(view);
       await pingServer({ initial: true });
       window.__uralcraftReady = true;
-      setTimeout(() => { void checkUpdate({ silent: true, auto: true }); }, 1600);
+      if (state.config.autoUpdate !== false) {
+        setTimeout(() => { void checkUpdate({ silent: true, auto: true }); }, 1600);
+      }
 
       clearInterval(state.pingTimer);
       state.pingTimer = setInterval(() => {
         if (document.hidden) return;
-        pingServer({ silent: true });
-        if (state.view === 'server') refreshAllServers({ silent: true });
-      }, 45000);
+        // Only keep the status fresh for the screen the user is looking at.
+        if (state.view === 'server') {
+          refreshAllServers({ silent: true });
+          pingServer({ silent: true });
+        } else if (state.view === 'home') {
+          pingServer({ silent: true });
+        }
+      }, 90000);
     } catch (error) {
       console.error(error);
       setBoot(100, `Не удалось запустить лаунчер: ${error?.message || error}`);
@@ -1896,7 +1903,7 @@
   async function checkUpdate({ silent = false, auto = false } = {}) {
     if (!api?.checkUpdate) return null;
     try {
-      const result = await api.checkUpdate();
+      const result = await api.checkUpdate({ force: !auto });
       state.update = result?.ok ? result : null;
       renderUpdateUi();
       if (!result?.ok) {

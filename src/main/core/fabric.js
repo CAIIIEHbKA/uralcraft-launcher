@@ -10,6 +10,8 @@ const {
 const { fetchJson } = require('./net');
 const { readJson, writeJsonAtomic } = require('./utils');
 
+const FABRIC_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
 function mavenArtifact(lib) {
   if (lib?.downloads?.artifact?.url) return lib;
   const name = String(lib?.name || '');
@@ -81,7 +83,38 @@ async function latestLoader(mcVersion, { signal, log } = {}) {
   return FALLBACK_FABRIC_LOADER;
 }
 
-async function fetchFabricProfile(vanilla, { signal, log } = {}) {
+function findCachedFabricProfile(mcVersion) {
+  let best = null;
+  try {
+    const suffix = `-${mcVersion}`;
+    for (const name of fs.readdirSync(VERSIONS_DIR)) {
+      if (!name.startsWith('fabric-loader-') || !name.endsWith(suffix)) continue;
+      const profilePath = mergedProfilePath(name);
+      try {
+        const stat = fs.statSync(profilePath);
+        if (!best || stat.mtimeMs > best.mtimeMs) {
+          const data = readJson(profilePath, null);
+          if (data?.libraries?.length && data?.mainClass) {
+            best = { data, loaderVersion: data._fabric?.loader || FALLBACK_FABRIC_LOADER, mtimeMs: stat.mtimeMs };
+          }
+        }
+      } catch {
+        // ignore incomplete/foreign profile files
+      }
+    }
+  } catch {
+    // versions directory may not exist yet
+  }
+  return best;
+}
+
+async function fetchFabricProfile(vanilla, { signal, log, force = false } = {}) {
+  const cachedProfile = findCachedFabricProfile(vanilla.id);
+  if (!force && cachedProfile && Date.now() - cachedProfile.mtimeMs < FABRIC_CACHE_TTL_MS) {
+    if (log) log(`Fabric Loader ${cachedProfile.loaderVersion} подключён (кэш)`, 'ok');
+    return { merged: cachedProfile.data, loaderVersion: cachedProfile.loaderVersion, fromCache: true };
+  }
+
   const loaderVersion = await latestLoader(vanilla.id, { signal, log });
   const profileUrl = `${FABRIC_META}/versions/loader/${encodeURIComponent(vanilla.id)}/${encodeURIComponent(loaderVersion)}/profile/json`;
   try {
@@ -96,11 +129,11 @@ async function fetchFabricProfile(vanilla, { signal, log } = {}) {
     if (signal?.aborted) throw error;
     const fallbackId = `fabric-loader-${loaderVersion}-${vanilla.id}`;
     const cached = readJson(mergedProfilePath(fallbackId), null)
-      || readJson(mergedProfilePath(`fabric-loader-${FALLBACK_FABRIC_LOADER}-${vanilla.id}`), null);
+      || readJson(mergedProfilePath(`fabric-loader-${FALLBACK_FABRIC_LOADER}-${vanilla.id}`), null)
+      || cachedProfile?.data;
     if (cached?.libraries?.length) {
       if (log) log('Fabric Meta недоступен — использую сохранённый профиль Fabric', 'warn');
-      const merged = cached.inheritsFrom ? mergeProfiles(vanilla, cached) : cached;
-      return { merged, loaderVersion: cached._fabric?.loader || loaderVersion, fromCache: true };
+      return { merged: cached, loaderVersion: cached._fabric?.loader || loaderVersion, fromCache: true };
     }
     throw new Error(`Не удалось получить профиль Fabric: ${error.message}`);
   }

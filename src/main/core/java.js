@@ -8,6 +8,7 @@ const { promisify } = require('util');
 const AdmZip = require('adm-zip');
 const {
   BASE_DIR,
+  CACHE_DIR,
   ADOPTIUM_API,
 } = require('./paths');
 const { fetchJson, downloadFile } = require('./net');
@@ -17,6 +18,63 @@ const execFileAsync = promisify(execFile);
 const JAVA_FALLBACK = {
   25: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jre_x64_windows_hotspot_25.0.5_8.zip',
 };
+const JAVA_CACHE_PATH = path.join(CACHE_DIR, 'java.json');
+const JAVA_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const javaMemoryCache = new Map();
+
+function readJavaDiskCache(requiredMajor) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(JAVA_CACHE_PATH, 'utf8'));
+    const entry = raw?.[String(requiredMajor)];
+    if (entry?.path && fs.existsSync(entry.path)
+      && Number(entry.checkedAt)
+      && Date.now() - Number(entry.checkedAt) < JAVA_CACHE_TTL_MS) {
+      return entry;
+    }
+  } catch {
+    // missing or corrupt cache
+  }
+  return null;
+}
+
+function writeJavaDiskCache(requiredMajor, entry) {
+  try {
+    let raw = {};
+    try {
+      raw = JSON.parse(fs.readFileSync(JAVA_CACHE_PATH, 'utf8')) || {};
+    } catch {
+      raw = {};
+    }
+    raw[String(requiredMajor)] = entry;
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    fs.writeFileSync(JAVA_CACHE_PATH, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
+  } catch {
+    // cache is only an optimization
+  }
+}
+
+function getCachedJava(requiredMajor, force = false) {
+  if (force) return null;
+  if (javaMemoryCache.has(String(requiredMajor))) return javaMemoryCache.get(String(requiredMajor));
+  const disk = readJavaDiskCache(requiredMajor);
+  if (disk) {
+    javaMemoryCache.set(String(requiredMajor), disk);
+    return disk;
+  }
+  return null;
+}
+
+function rememberJava(requiredMajor, javaPath, info) {
+  const entry = {
+    path: javaPath,
+    version: info.version || 0,
+    raw: info.raw || '',
+    checkedAt: Date.now(),
+  };
+  javaMemoryCache.set(String(requiredMajor), entry);
+  writeJavaDiskCache(requiredMajor, entry);
+  return entry;
+}
 
 function javaExecutableNames() {
   return process.platform === 'win32' ? ['javaw.exe', 'java.exe'] : ['java'];
@@ -77,7 +135,13 @@ async function checkJavaVersion(exe, requiredMajor) {
   }
 }
 
-async function findJava(requiredMajor = 25, { log } = {}) {
+async function findJava(requiredMajor = 25, { log, force = false } = {}) {
+  const cached = getCachedJava(requiredMajor, force);
+  if (cached?.path && fs.existsSync(cached.path)) {
+    if (log) log(`Найдена Java ${cached.raw || cached.version}: ${cached.path} (кэш)`, 'info');
+    return cached.path;
+  }
+
   const candidates = [];
   addCandidate(candidates, process.env.URALCRAFT_JAVA);
   addJavaRoot(candidates, path.join(BASE_DIR, `jre-${requiredMajor}`));
@@ -91,6 +155,7 @@ async function findJava(requiredMajor = 25, { log } = {}) {
     if (!fs.existsSync(candidate)) continue;
     const info = await checkJavaVersion(candidate, requiredMajor);
     if (info.ok) {
+      rememberJava(requiredMajor, candidate, info);
       if (log) log(`Найдена Java ${info.raw}: ${candidate}`, 'info');
       return candidate;
     }
@@ -125,6 +190,7 @@ async function findJava(requiredMajor = 25, { log } = {}) {
     if (!fs.existsSync(candidate)) continue;
     const info = await checkJavaVersion(candidate, requiredMajor);
     if (info.ok) {
+      rememberJava(requiredMajor, candidate, info);
       if (log) log(`Найдена Java ${info.raw}: ${candidate}`, 'info');
       return candidate;
     }
@@ -218,12 +284,25 @@ async function downloadJava(requiredMajor, { signal, onProgress, log } = {}) {
 async function ensureJava(requiredMajor = 25, options = {}) {
   const existing = await findJava(requiredMajor, options);
   if (existing) return existing;
-  return downloadJava(requiredMajor, options);
+  const downloaded = await downloadJava(requiredMajor, options);
+  try {
+    const info = await checkJavaVersion(downloaded, requiredMajor);
+    rememberJava(requiredMajor, downloaded, info);
+  } catch {
+    // The executable works even if caching its version failed.
+  }
+  return downloaded;
 }
 
 async function javaInfo(requiredMajor = 25) {
+  const cached = getCachedJava(requiredMajor);
+  if (cached?.path) {
+    return { found: true, path: cached.path, version: cached.raw || String(cached.version || '') };
+  }
   const pathFound = await findJava(requiredMajor);
   if (!pathFound) return { found: false, path: null, version: null };
+  const found = getCachedJava(requiredMajor);
+  if (found) return { found: true, path: pathFound, version: found.raw || String(found.version || '') };
   const info = await checkJavaVersion(pathFound, requiredMajor);
   return { found: true, path: pathFound, version: info.raw || String(info.version) };
 }

@@ -1,8 +1,12 @@
-# URALCRAFT Launcher 2.4.0
+# URALCRAFT Launcher 2.4.1
 
 Современный лаунчер Minecraft для сервера **CAIIIEHbKA & Friends**.  
 Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры · offline-аккаунт.
 
+> В 2.4.1 ускорен запуск: метаданные Minecraft/Fabric/Modrinth кэшируются по TTL,
+> проверка обновлений GitHub — не чаще раза в 6 часов, Java и моды проверяются
+> параллельно с библиотеками и ресурсами.
+>
 > В 2.4.0 добавлена вкладка **«Скины»**: коллекция премиум-скинов, предпросмотр
 > персонажа и применение в один клик. Скин хранится на сервере через
 > SkinsRestorer, поэтому его видят игроки с любых лаунчеров, а не только
@@ -75,10 +79,10 @@ Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры
 ## Как поставить друзьям
 
 1. Взять из папки `release/` (Windows 10/11) или `release-win7/` (Windows 7/8) один из файлов:
-   - `URALCRAFT-Setup-2.4.0.exe` — обычный установщик;
-   - `URALCRAFT-Portable-2.4.0.exe` — портативная версия без установки;
-   - `URALCRAFT-Win7-Setup-2.4.0.exe` — установщик для Windows 7/8;
-   - `URALCRAFT-Win7-Portable-2.4.0.exe` — портативная версия для Windows 7/8.
+   - `URALCRAFT-Setup-2.4.1.exe` — обычный установщик;
+   - `URALCRAFT-Portable-2.4.1.exe` — портативная версия без установки;
+   - `URALCRAFT-Win7-Setup-2.4.1.exe` — установщик для Windows 7/8;
+   - `URALCRAFT-Win7-Portable-2.4.1.exe` — портативная версия для Windows 7/8.
 2. Запустить, ввести свой ник.
 3. Нажать **«Погнали»** и дождаться первой загрузки.
 4. Играть.
@@ -95,10 +99,10 @@ Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры
 
 Готовые файлы лежат в `release/` (Windows 10/11) и `release-win7/` (Windows 7/8):
 
-- `URALCRAFT-Setup-2.4.0.exe` — установщик для Windows 10/11;
-- `URALCRAFT-Portable-2.4.0.exe` — портативная версия для Windows 10/11;
-- `URALCRAFT-Win7-Setup-2.4.0.exe` — установщик для Windows 7/8;
-- `URALCRAFT-Win7-Portable-2.4.0.exe` — портативная версия для Windows 7/8.
+- `URALCRAFT-Setup-2.4.1.exe` — установщик для Windows 10/11;
+- `URALCRAFT-Portable-2.4.1.exe` — портативная версия для Windows 10/11;
+- `URALCRAFT-Win7-Setup-2.4.1.exe` — установщик для Windows 7/8;
+- `URALCRAFT-Win7-Portable-2.4.1.exe` — портативная версия для Windows 7/8.
 
 ## Что внутри
 
@@ -247,4 +251,4 @@ build/                   иконка приложения
 ---
 
 Сделано для Сашеньки и его друзей.  
-URALCRAFT 2.4.0 · 2026
+URALCRAFT 2.4.1 · 2026

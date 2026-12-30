@@ -283,9 +283,12 @@ function wireIpc() {
     return next;
   });
 
-  ipcMain.handle('updates:check', async () => {
+  ipcMain.handle('updates:check', async (_event, options) => {
     try {
-      return await checkForUpdate({ currentVersion: APP_VERSION });
+      return await checkForUpdate({
+        currentVersion: APP_VERSION,
+        force: Boolean(options && typeof options === 'object' ? options.force : false),
+      });
     } catch (error) {
       return { ok: false, error: error?.message || String(error) };
     }

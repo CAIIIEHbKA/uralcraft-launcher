@@ -14,7 +14,12 @@ const {
   CACHE_DIR,
 } = require('./paths');
 const { fetchJson, downloadFile } = require('./net');
-const { humanBytes, abortError } = require('./utils');
+const {
+  humanBytes,
+  abortError,
+  readJson,
+  writeJsonAtomic,
+} = require('./utils');
 
 const SODIUM_MOD = { id: 'AANobbMI', label: 'Sodium', pattern: /^sodium-fabric-.*\.jar$/i };
 const IRIS_MOD = { id: 'YL57xq9U', label: 'Iris', pattern: /^iris-fabric-.*\.jar$/i };
@@ -59,7 +64,39 @@ const VOICE_CHAT_MOD = {
 };
 
 const MOD_META_DIR = path.join(CACHE_DIR, 'mod-meta');
+const MODS_STATE_PATH = path.join(CACHE_DIR, 'mods-state.json');
+const MODS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const metadataCache = new Map();
+
+function loadModsState() {
+  const state = readJson(MODS_STATE_PATH, {});
+  return state && typeof state === 'object' ? state : {};
+}
+
+function saveModsState(state) {
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    writeJsonAtomic(MODS_STATE_PATH, state);
+  } catch {
+    // A cache write failure must never break a launch.
+  }
+}
+
+function cacheFresh(entry) {
+  return Boolean(entry && Number(entry.at) && Date.now() - Number(entry.at) < MODS_CACHE_TTL_MS);
+}
+
+function installedFileMatches(entry, dir) {
+  if (!entry?.filename) return false;
+  try {
+    const stat = fs.statSync(path.join(dir, entry.filename));
+    if (!stat.isFile() || stat.size <= 0) return false;
+    if (entry.size && stat.size !== Number(entry.size)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function sortVersions(versions) {
   return [...versions].sort((a, b) => String(b.date_published || '').localeCompare(String(a.date_published || '')));
@@ -322,14 +359,15 @@ function collectIssues(entry, selected) {
 
 async function resolveModSet(specs, gameVersion, { signal, log, limit = 10, maxChecks = 300 } = {}) {
   const candidates = new Map();
-  for (const spec of specs) {
-    candidates.set(spec.id, await listModrinthCandidates(spec.id, {
-      gameVersion,
-      loader: 'fabric',
-      signal,
-      limit,
-    }));
-  }
+  // Ask Modrinth for all projects at once instead of waiting for 7 sequential
+  // round-trips on every launch.
+  const candidateLists = await Promise.all(specs.map((spec) => listModrinthCandidates(spec.id, {
+    gameVersion,
+    loader: 'fabric',
+    signal,
+    limit,
+  })));
+  specs.forEach((spec, index) => candidates.set(spec.id, candidateLists[index]));
 
   let checks = 0;
   const loggedRejections = new Set();
@@ -450,7 +488,64 @@ async function installResolvedMods(selected, { signal, log, onProgress } = {}) {
   return results;
 }
 
-async function ensureShaderMods(gameVersion, { enabled = true, repairExisting = false, signal, log, onProgress } = {}) {
+function cachedShaderModsEntry(gameVersion, state) {
+  const cached = state?.shaderMods?.[gameVersion];
+  if (!cacheFresh(cached) || !cached?.selected) return null;
+  const ordered = [];
+  for (const spec of SHADER_MODS) {
+    const selected = cached.selected[spec.id];
+    if (!selected || !installedFileMatches(selected, MODS_DIR)) return null;
+    const filePath = path.join(MODS_DIR, selected.filename);
+    let meta;
+    try {
+      meta = readFabricMetadata(filePath);
+    } catch {
+      return null;
+    }
+    if (!meta) return null;
+    ordered.push({
+      spec,
+      info: {
+        projectId: spec.id,
+        versionId: selected.versionId || null,
+        filename: selected.filename,
+        url: null,
+        sha1: selected.sha1 || null,
+        size: selected.size || null,
+        version: selected.version || meta.version,
+        datePublished: '',
+        dependencies: [],
+      },
+      meta,
+      sourcePath: filePath,
+    });
+  }
+  // Make sure the cached set is still mutually compatible (local jar read only).
+  for (let i = 0; i < ordered.length; i += 1) {
+    for (let j = i + 1; j < ordered.length; j += 1) {
+      if (collectIssues(ordered[i], [ordered[j]]).length) return null;
+    }
+  }
+  return ordered;
+}
+
+function saveShaderModsCache(state, gameVersion, selected) {
+  const selectedMap = {};
+  for (const entry of selected) {
+    selectedMap[entry.spec.id] = {
+      filename: entry.info.filename,
+      version: entry.info.version || entry.meta?.version || '',
+      versionId: entry.info.versionId || null,
+      sha1: entry.info.sha1 || null,
+      size: entry.info.size || null,
+    };
+  }
+  if (!state.shaderMods || typeof state.shaderMods !== 'object') state.shaderMods = {};
+  state.shaderMods[gameVersion] = { at: Date.now(), selected: selectedMap };
+  saveModsState(state);
+}
+
+async function ensureShaderMods(gameVersion, { enabled = true, repairExisting = false, signal, log, onProgress, force = false } = {}) {
   if (!enabled) {
     if (!repairExisting) return [];
     const iris = localModEntry(IRIS_MOD);
@@ -464,6 +559,22 @@ async function ensureShaderMods(gameVersion, { enabled = true, repairExisting = 
     if (log) log(`Sodium/Iris несовместимы: ${issues[0].reason}. Ищу совместимую пару...`, 'warn');
     const selected = await resolveModSet([IRIS_MOD, SODIUM_MOD], gameVersion, { signal, log });
     return installResolvedMods(selected, { signal, log, onProgress });
+  }
+
+  const state = loadModsState();
+  const cachedSelected = !force ? cachedShaderModsEntry(gameVersion, state) : null;
+  if (cachedSelected) {
+    for (const entry of cachedSelected) {
+      removeOtherVersions(MODS_DIR, entry.spec.pattern, entry.info.filename);
+    }
+    const summary = cachedSelected.map((entry) => `${entry.spec.label} ${entry.meta.version}`).join(', ');
+    if (log) log(`Совместимые версии: ${summary}`, 'ok');
+    return cachedSelected.map((entry) => ({
+      path: path.join(MODS_DIR, entry.info.filename),
+      skipped: true,
+      filename: entry.info.filename,
+      version: entry.info.version || entry.meta.version,
+    }));
   }
 
   if (onProgress) onProgress({ stage: 'mods', index: 0, total: SHADER_MODS.length, detail: 'Проверяю новые версии и совместимость...' });
@@ -484,14 +595,28 @@ async function ensureShaderMods(gameVersion, { enabled = true, repairExisting = 
     }
     throw new Error(`Не удалось подобрать совместимые версии модов: ${error.message}`);
   }
-  return installResolvedMods(selected, { signal, log, onProgress });
+  const results = await installResolvedMods(selected, { signal, log, onProgress });
+  saveShaderModsCache(loadModsState(), gameVersion, selected);
+  return results;
 }
 
-async function ensureVoiceChat(gameVersion, { enabled = true, signal, log, onProgress } = {}) {
+async function ensureVoiceChat(gameVersion, { enabled = true, signal, log, onProgress, force = false } = {}) {
   if (!enabled) {
     removeOtherVersions(MODS_DIR, VOICE_CHAT_MOD.pattern, '');
     if (log) log('Simple Voice Chat выключен', 'info');
     return null;
+  }
+  const state = loadModsState();
+  const cached = !force ? state?.voiceChat?.[gameVersion] : null;
+  if (cacheFresh(cached) && installedFileMatches(cached, MODS_DIR)) {
+    if (log) log(`${VOICE_CHAT_MOD.label}: ${cached.version || cached.filename} (кэш)`, 'ok');
+    if (onProgress) onProgress({ stage: 'voicechat', detail: 'Мод Simple Voice Chat...' });
+    return {
+      path: path.join(MODS_DIR, cached.filename),
+      skipped: true,
+      filename: cached.filename,
+      version: cached.version || 'локальная версия',
+    };
   }
   if (onProgress) onProgress({ stage: 'voicechat', detail: 'Мод Simple Voice Chat...' });
   const result = await ensureMod(VOICE_CHAT_MOD.id, {
@@ -503,12 +628,32 @@ async function ensureVoiceChat(gameVersion, { enabled = true, signal, log, onPro
     pattern: VOICE_CHAT_MOD.pattern,
     onProgress: () => {},
   });
+  if (!state.voiceChat || typeof state.voiceChat !== 'object') state.voiceChat = {};
+  let size = null;
+  try {
+    size = fs.statSync(path.join(MODS_DIR, result.filename)).size;
+  } catch {
+    // ignore cache size hint
+  }
+  state.voiceChat[gameVersion] = {
+    at: Date.now(),
+    filename: result.filename,
+    version: result.version || '',
+    size,
+  };
+  saveModsState(state);
   return result;
 }
 
-async function ensureShaderPack(gameVersion, { signal, log, onProgress } = {}) {
+async function ensureShaderPack(gameVersion, { signal, log, onProgress, force = false } = {}) {
   fs.mkdirSync(SHADERPACKS_DIR, { recursive: true });
   if (onProgress) onProgress({ stage: 'shaderpack', detail: `Шейдерпак ${SHADER_PACK.label}...` });
+  const state = loadModsState();
+  const cached = !force ? state?.shaderPack?.[gameVersion] : null;
+  if (cacheFresh(cached) && installedFileMatches(cached, SHADERPACKS_DIR)) {
+    if (log) log(`Шейдерпак: ${cached.filename} (кэш)`, 'ok');
+    return cached.filename;
+  }
   try {
     const info = await findModrinthFile(SHADER_PACK.id, {
       gameVersion,
@@ -525,6 +670,15 @@ async function ensureShaderPack(gameVersion, { signal, log, onProgress } = {}) {
       timeout: 180000,
     });
     removeOtherVersions(SHADERPACKS_DIR, SHADER_PACK.pattern, info.filename);
+    if (!state.shaderPack || typeof state.shaderPack !== 'object') state.shaderPack = {};
+    state.shaderPack[gameVersion] = {
+      at: Date.now(),
+      filename: info.filename,
+      version: info.version || '',
+      sha1: info.sha1 || null,
+      size: info.size || null,
+    };
+    saveModsState(state);
     if (log) log(`Шейдерпак: ${info.filename}`, 'ok');
     return info.filename;
   } catch (error) {
@@ -611,7 +765,7 @@ function setResourcePack(filename, enabled) {
   writeOptions(output);
 }
 
-async function ensureAnimations(gameVersion, { enabled, signal, log, onProgress } = {}) {
+async function ensureAnimations(gameVersion, { enabled, signal, log, onProgress, force = false } = {}) {
   fs.mkdirSync(RESOURCEPACKS_DIR, { recursive: true });
   if (!enabled) {
     const existing = findExisting(RESOURCEPACKS_DIR, ANIMATIONS_PACK.pattern);
@@ -620,6 +774,18 @@ async function ensureAnimations(gameVersion, { enabled, signal, log, onProgress 
     return null;
   }
   if (onProgress) onProgress({ stage: 'animations', detail: 'Ресурспак Fresh Animations...' });
+  const state = loadModsState();
+  const cached = !force ? state?.animations?.[gameVersion] : null;
+  if (cacheFresh(cached) && installedFileMatches(cached, RESOURCEPACKS_DIR)) {
+    let size = Number(cached.size) || 0;
+    if (!size) {
+      try { size = fs.statSync(path.join(RESOURCEPACKS_DIR, cached.filename)).size; } catch { size = 0; }
+    }
+    if (log) log(`Fresh Animations: ${cached.filename} (${humanBytes(size)}) (кэш)`, 'ok');
+    setResourcePack(cached.filename, true);
+    if (log) log(`Анимации мобов включены: ${cached.filename}`, 'ok');
+    return cached.filename;
+  }
   let filename = findExisting(RESOURCEPACKS_DIR, ANIMATIONS_PACK.pattern);
   try {
     const info = await findModrinthFile(ANIMATIONS_PACK.id, {
@@ -638,6 +804,15 @@ async function ensureAnimations(gameVersion, { enabled, signal, log, onProgress 
     });
     removeOtherVersions(RESOURCEPACKS_DIR, ANIMATIONS_PACK.pattern, info.filename);
     filename = info.filename;
+    if (!state.animations || typeof state.animations !== 'object') state.animations = {};
+    state.animations[gameVersion] = {
+      at: Date.now(),
+      filename: info.filename,
+      version: info.version || '',
+      sha1: info.sha1 || null,
+      size: info.size || null,
+    };
+    saveModsState(state);
     if (log) log(`Fresh Animations: ${info.filename} (${humanBytes(info.size)})`, 'ok');
   } catch (error) {
     if (signal?.aborted) throw abortError();

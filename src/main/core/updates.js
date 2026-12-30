@@ -8,11 +8,14 @@ const { spawn } = require('child_process');
 const semver = require('semver');
 const { APP_VERSION, BASE_DIR } = require('./paths');
 const { fetchJson, downloadFile } = require('./net');
+const { readJson, writeJsonAtomic } = require('./utils');
 
 const GITHUB_REPO = 'CAIIIEHbKA/uralcraft-launcher';
 const RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 const UPDATE_DIR = path.join(BASE_DIR, 'updates');
+const UPDATE_CHECK_CACHE_PATH = path.join(BASE_DIR, 'updates-check.json');
+const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
 const UPDATE_ASSET_RE = /^URALCRAFT-(Setup|Portable)-.*\.exe$/i;
 
 let pendingUpdate = null;
@@ -64,9 +67,21 @@ async function hashFileSha256(file) {
   });
 }
 
-async function checkForUpdate({ currentVersion = APP_VERSION, signal } = {}) {
+async function checkForUpdate({ currentVersion = APP_VERSION, signal, force = false } = {}) {
   const current = cleanVersion(currentVersion);
-  const release = await fetchJson(`${RELEASES_API}?ts=${Date.now()}`, {
+  const cached = readJson(UPDATE_CHECK_CACHE_PATH, null);
+  if (!force
+    && cached?.result
+    && cached.current === current
+    && Number(cached.at)
+    && Date.now() - Number(cached.at) < UPDATE_CHECK_TTL_MS) {
+    const result = { ...cached.result, fromCache: true, ok: true };
+    pendingUpdate = result.available && result.asset ? result : null;
+    if (!result.available) downloadedUpdate = null;
+    return result;
+  }
+
+  const release = await fetchJson(RELEASES_API, {
     timeout: 20000,
     signal,
     headers: {
@@ -101,6 +116,16 @@ async function checkForUpdate({ currentVersion = APP_VERSION, signal } = {}) {
   };
   pendingUpdate = available && asset ? result : null;
   if (!available) downloadedUpdate = null;
+  try {
+    fs.mkdirSync(BASE_DIR, { recursive: true });
+    writeJsonAtomic(UPDATE_CHECK_CACHE_PATH, {
+      at: Date.now(),
+      current,
+      result,
+    });
+  } catch {
+    // Update cache must never break update checks.
+  }
   return result;
 }
 
