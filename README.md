@@ -3,6 +3,12 @@
 Современный лаунчер Minecraft для сервера **CAIIIEHbKA & Friends**.  
 Windows 10/11 x64 · Windows 7/8 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры · offline-аккаунт.
 
+## Скриншоты
+
+| Тёмная тема | Светлая тема |
+| --- | --- |
+| ![Главная — тёмная тема](docs/preview-home-dark.png) | ![Главная — светлая тема](docs/preview-home-light.png) |
+
 ## Возможности
 
 - Запускает **Minecraft 26.4.1** с домашнего сервера URALCRAFT (адрес сервера не публикуется).
