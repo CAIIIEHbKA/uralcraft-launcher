@@ -50,6 +50,7 @@ function readPresetsRaw() {
       tag: String(item.tag || '').trim(),
       description: String(item.description || '').trim(),
       file: path.basename(String(item.file || '')),
+      holiday: item.holiday === true,
     }))
     .filter((item) => item.id && item.name && SKIN_RE.test(item.premium) && item.file);
 }

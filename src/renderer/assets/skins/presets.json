@@ -1,5 +1,85 @@
 [
   {
+    "id": "ny_dedmoroz",
+    "name": "Дед Мороз",
+    "premium": "ny_dedmoroz",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Красная шуба, белая борода и подарки для всех.",
+    "file": "ny_dedmoroz.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_snegurochka",
+    "name": "Снегурочка",
+    "premium": "ny_snegurochka",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Голубая шуба, золотая коса и зимнее настроение.",
+    "file": "ny_snegurochka.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_elf",
+    "name": "Эльф",
+    "premium": "ny_elf",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Зелёный колпак, полосатые рукава и мешок чудес.",
+    "file": "ny_elf.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_reindeer",
+    "name": "Северный олень",
+    "premium": "ny_reindeer",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Ветвистые рога и красный нос — готов везти сани.",
+    "file": "ny_reindeer.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_snowman",
+    "name": "Снеговик",
+    "premium": "ny_snowman",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Снежный характер, угольные глаза и морковка.",
+    "file": "ny_snowman.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_tree",
+    "name": "Новогодняя ёлка",
+    "premium": "ny_tree",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Зелёные ветки, игрушки и золотая звезда на макушке.",
+    "file": "ny_tree.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_gingerbread",
+    "name": "Пряничный человечек",
+    "premium": "ny_gingerbread",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Ароматная выпечка с глазурью и сладкими пуговками.",
+    "file": "ny_gingerbread.png",
+    "holiday": true
+  },
+  {
+    "id": "ny_penguin",
+    "name": "Пингвин",
+    "premium": "ny_penguin",
+    "model": "classic",
+    "tag": "Новогодний · 2027",
+    "description": "Праздничный пингвин в шапке и красном шарфе.",
+    "file": "ny_penguin.png",
+    "holiday": true
+  },
+  {
     "id": "technoblade",
     "name": "Техноблейд",
     "premium": "Technoblade",

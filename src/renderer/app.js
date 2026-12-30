@@ -89,13 +89,14 @@
       'skinPreviewCanvas', 'skinPreviewModel', 'skinPreviewTag', 'skinPreviewName',
       'skinPreviewDescription', 'skinApplyButton', 'skinApplyLabel', 'skinActiveName',
       'skinOnlineChip', 'skinOnlineText', 'skinCount', 'skinGrid',
+      'skinHolidaySection', 'skinHolidayGrid', 'skinHolidayCount', 'snowfall',
       'serverList', 'serverCount', 'serverModal', 'serverModalTitle',
       'serverModalSubtitle', 'serverNameInput', 'serverAddressInput',
       'serverModalError', 'serverModalSave',
       'miniServerName', 'miniServerIcon', 'settingsServerName',
       'settingsServerAddress', 'settingsServerIcon',
       'settingsAvatar', 'settingNick', 'settingServer', 'settingAutoConnect', 'settingVersion',
-      'settingVersionHint', 'statusMcVersion',
+      'settingVersionHint',
       'settingsServerPill', 'testServerButton',
       'settingsRamChip', 'settingsRamValue', 'settingRam', 'settingsRamHint',
       'settingsRamMax', 'settingMinimize',
@@ -124,11 +125,31 @@
   /*  Boot / init                                                           */
   /* ----------------------------------------------------------------------- */
 
+  function initHolidaySnow() {
+    const layer = els.snowfall;
+    if (!layer) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const glyphs = ['❄', '❅', '❆'];
+    const count = 34;
+    for (let i = 0; i < count; i += 1) {
+      const flake = document.createElement('span');
+      flake.className = 'snowflake';
+      flake.textContent = glyphs[i % glyphs.length];
+      flake.style.left = `${Math.random() * 100}%`;
+      flake.style.fontSize = `${8 + Math.random() * 12}px`;
+      flake.style.animationDuration = `${12 + Math.random() * 16}s`;
+      flake.style.animationDelay = `${-Math.random() * 24}s`;
+      flake.style.opacity = `${0.28 + Math.random() * 0.5}`;
+      layer.append(flake);
+    }
+  }
+
   async function init() {
     cacheElements();
     bindEvents();
     setBoot(12, 'Загружаем интерфейс...');
     setupDate();
+    initHolidaySnow();
     setupRange(els.homeRam);
     setupRange(els.settingRam);
     setupRange(els.settingUpscaleScale);
@@ -331,7 +352,6 @@
       }
       if (document.activeElement !== els.settingVersion) els.settingVersion.value = selected;
     }
-    if (els.statusMcVersion) els.statusMcVersion.textContent = `MINECRAFT ${selected}`;
     if (els.settingVersionHint) {
       els.settingVersionHint.textContent = selected === server
         ? `Сервер «Урал» работает на ${server} — этот выбор подходит.`
@@ -425,7 +445,7 @@
     }
     if (els.settingsFsrValue) els.settingsFsrValue.textContent = String(config.upscaleScale || 75);
     if (els.javaStatusChip) {
-      els.javaStatusChip.textContent = state.java?.found ? 'JAVA 25' : 'JAVA 25 · АВТО';
+      els.javaStatusChip.textContent = state.java?.found ? 'JAVA' : 'JAVA · АВТО';
       els.javaStatusChip.classList.toggle('accent', !state.java?.found);
     }
     applyTheme();
@@ -443,7 +463,7 @@
     const animations = Boolean(state.config.animations);
     if (els.graphicsMode) els.graphicsMode.textContent = shaders ? 'SHADERS' : 'VANILLA';
     if (els.settingsGraphicsMode) els.settingsGraphicsMode.textContent = shaders ? 'SHADERS' : 'VANILLA';
-    if (els.heroGraphics) els.heroGraphics.textContent = shaders ? 'Sodium + Iris' : 'Minecraft 26.4.1';
+    if (els.heroGraphics) els.heroGraphics.textContent = shaders ? 'Sodium + Iris' : 'Minecraft';
     if (els.heroGraphicsSub) {
       els.heroGraphicsSub.textContent = shaders
         ? (animations ? 'шейдеры и живые анимации' : 'шейдеры включены')
@@ -1593,11 +1613,53 @@
     }
   }
 
+  function createSkinCard(preset) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'skin-card';
+    if (preset.holiday) card.classList.add('holiday');
+    card.dataset.action = 'select-skin';
+    card.dataset.skinId = preset.id;
+
+    const stage = document.createElement('span');
+    stage.className = 'skin-card-stage';
+    const canvas = document.createElement('canvas');
+    canvas.className = 'skin-card-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    const img = state.skinImages.get(preset.id);
+    if (img) drawSkinModel(canvas, img, preset.model, 3);
+    else stage.classList.add('is-empty');
+    stage.append(canvas);
+
+    const model = document.createElement('span');
+    model.className = 'skin-card-model';
+    model.textContent = preset.model === 'slim' ? 'SLIM' : 'CLASSIC';
+
+    const info = document.createElement('span');
+    info.className = 'skin-card-info';
+    const title = document.createElement('b');
+    title.textContent = preset.name;
+    const subtitle = document.createElement('small');
+    subtitle.textContent = preset.tag || preset.name;
+    info.append(title, subtitle);
+
+    const badge = document.createElement('span');
+    badge.className = 'skin-card-badge';
+    badge.textContent = 'Активен';
+
+    card.append(stage, model, info, badge);
+    return card;
+  }
+
   function renderSkinGallery() {
     const grid = els.skinGrid;
     if (!grid) return;
+    const holidayGrid = els.skinHolidayGrid;
     grid.replaceChildren();
+    if (holidayGrid) holidayGrid.replaceChildren();
+
     if (!state.skins.length) {
+      if (els.skinHolidaySection) els.skinHolidaySection.hidden = true;
       const empty = document.createElement('div');
       empty.className = 'skin-empty';
       empty.textContent = 'Коллекция скинов пока недоступна.';
@@ -1605,41 +1667,19 @@
       return;
     }
 
-    for (const preset of state.skins) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'skin-card';
-      card.dataset.action = 'select-skin';
-      card.dataset.skinId = preset.id;
-
-      const stage = document.createElement('span');
-      stage.className = 'skin-card-stage';
-      const canvas = document.createElement('canvas');
-      canvas.className = 'skin-card-canvas';
-      canvas.setAttribute('aria-hidden', 'true');
-      const img = state.skinImages.get(preset.id);
-      if (img) drawSkinModel(canvas, img, preset.model, 3);
-      else stage.classList.add('is-empty');
-      stage.append(canvas);
-
-      const model = document.createElement('span');
-      model.className = 'skin-card-model';
-      model.textContent = preset.model === 'slim' ? 'SLIM' : 'CLASSIC';
-
-      const info = document.createElement('span');
-      info.className = 'skin-card-info';
-      const title = document.createElement('b');
-      title.textContent = preset.name;
-      const subtitle = document.createElement('small');
-      subtitle.textContent = preset.tag || preset.name;
-      info.append(title, subtitle);
-
-      const badge = document.createElement('span');
-      badge.className = 'skin-card-badge';
-      badge.textContent = 'Активен';
-
-      card.append(stage, model, info, badge);
-      grid.append(card);
+    const holiday = state.skins.filter((preset) => preset.holiday);
+    const regular = state.skins.filter((preset) => !preset.holiday);
+    if (els.skinHolidaySection) els.skinHolidaySection.hidden = holiday.length === 0;
+    if (els.skinHolidayCount) els.skinHolidayCount.textContent = String(holiday.length);
+    if (holidayGrid) {
+      for (const preset of holiday) holidayGrid.append(createSkinCard(preset));
+    }
+    for (const preset of regular) grid.append(createSkinCard(preset));
+    if (!regular.length) {
+      const empty = document.createElement('div');
+      empty.className = 'skin-empty';
+      empty.textContent = 'Премиум-скины пока недоступны.';
+      grid.append(empty);
     }
   }
 
@@ -1667,7 +1707,7 @@
     if (els.skinActiveName) els.skinActiveName.textContent = activePreset ? activePreset.name : 'скин не выбран';
     if (els.skinOnlineText) els.skinOnlineText.textContent = activePreset ? `Активен: ${activePreset.name}` : 'Скины URALCRAFT';
 
-    for (const card of $$('.skin-card', els.skinGrid)) {
+    for (const card of $$('.skin-card')) {
       card.classList.toggle('selected', card.dataset.skinId === preset.id);
       card.classList.toggle('active', card.dataset.skinId === state.config.skin);
     }
@@ -1675,8 +1715,9 @@
 
   function renderSkinsView() {
     if (!els.skinGrid) return;
-    if (els.skinCount) els.skinCount.textContent = String(state.skins.length);
-    if (state.skinLoaded && !els.skinGrid.children.length) renderSkinGallery();
+    if (els.skinCount) els.skinCount.textContent = String(state.skins.filter((preset) => !preset.holiday).length);
+    if (els.skinHolidayCount) els.skinHolidayCount.textContent = String(state.skins.filter((preset) => preset.holiday).length);
+    if (state.skinLoaded && !els.skinGrid.children.length && !els.skinHolidayGrid?.children.length) renderSkinGallery();
     renderSkinPreview();
   }
 

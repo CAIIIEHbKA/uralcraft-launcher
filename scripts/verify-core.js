@@ -15,8 +15,12 @@ async function verifyCaches() {
   const versionId = config.version || '26.4.1';
 
   const presets = listPresets();
-  assert(presets.length >= 13, `ожидалось >= 13 скинов, получено ${presets.length}`);
+  assert(presets.length >= 21, `ожидалось >= 21 скин (13 премиум + 8 новогодних), получено ${presets.length}`);
   assert(presets.some((item) => item.id === 'mrbeastwhite'), 'в коллекции нет mrbeastwhite');
+  const holiday = presets.filter((item) => item.holiday);
+  assert(holiday.length >= 8, `ожидалось >= 8 новогодних скинов, получено ${holiday.length}`);
+  assert(presets.slice(0, 8).every((item) => item.holiday), 'новогодние скины должны идти первыми');
+  assert(holiday.every((item) => String(item.dataUrl || '').startsWith('data:image/png;base64,')), 'новогодние скины не загрузились');
 
   const versionFile = path.join(VERSIONS_DIR, versionId, `${versionId}.json`);
   assert(fs.existsSync(versionFile), `нет кэша версии ${versionFile}`);
