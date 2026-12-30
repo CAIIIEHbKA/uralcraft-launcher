@@ -63,6 +63,15 @@
   const els = {};
   const serverIconCache = new Map();
 
+  function applyAppVersion(version) {
+    const value = String(version || '').trim();
+    if (!value) return;
+    $$('[data-app-version]').forEach((el) => {
+      const template = el.dataset.appVersion;
+      el.textContent = template ? template.replace('{v}', value) : value;
+    });
+  }
+
   function cacheElements() {
     const ids = [
       'boot', 'bootProgress', 'bootText', 'app', 'titlebar', 'mainScroll',
@@ -139,6 +148,7 @@
       setBoot(28, 'Читаю настройки и проверяю Java...');
       const bootstrap = await api.bootstrap();
       state.bootstrap = bootstrap;
+      applyAppVersion(bootstrap.app?.version);
       state.config = { ...bootstrap.config };
       state.system = bootstrap.system || state.system;
       state.java = bootstrap.java || state.java;
@@ -1209,32 +1219,7 @@
     if (els.statusbarProgress) els.statusbarProgress.style.width = `${percent}%`;
   }
 
-  async function hasAudioInputDevice() {
-    try {
-      if (!navigator.mediaDevices?.enumerateDevices) return true;
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      if (!Array.isArray(devices) || !devices.length) return true;
-      return devices.some((device) => device.kind === 'audioinput');
-    } catch {
-      return true;
-    }
-  }
-
-  async function handleVoiceChatToggle(value) {
-    if (value) {
-      const hasMic = await hasAudioInputDevice();
-      if (!hasMic) {
-        if (els.homeVoiceChat) els.homeVoiceChat.checked = false;
-        if (els.settingVoiceChat) els.settingVoiceChat.checked = false;
-        showToast(
-          'warning',
-          'Микрофон не найден',
-          'Голосовой чат выключен, чтобы Minecraft 26.4.1 не падал без микрофона.',
-          7000,
-        );
-        return;
-      }
-    }
+  function handleVoiceChatToggle(value) {
     queueConfig({ voiceChat: value }, { immediate: true });
   }
 
@@ -1268,22 +1253,6 @@
       showToast('error', 'Неверный адрес сервера', 'Открой список серверов и исправь адрес.');
       showView('server');
       return;
-    }
-
-    if (state.config.voiceChat) {
-      const hasMic = await hasAudioInputDevice();
-      if (!hasMic) {
-        const savedConfig = await api.saveConfig({ voiceChat: false });
-        state.config = { ...savedConfig };
-        applyConfigToUI();
-        syncSettingsForm();
-        showToast(
-          'warning',
-          'Голосовой чат выключен',
-          'Микрофон не найден — запускаю Minecraft без голосового чата, чтобы игра не упала.',
-          7000,
-        );
-      }
     }
 
     state.config.nick = nick;
@@ -2545,6 +2514,15 @@
       case 'open-server':
         showView('server');
         break;
+      case 'open-release-notes': {
+        try {
+          const url = await api.updateReleasePage();
+          if (url) await api.openExternal(url);
+        } catch {
+          showToast('error', 'Не удалось открыть страницу релизов', 'Проверь подключение к интернету.');
+        }
+        break;
+      }
       case 'add-server':
         openServerModal();
         break;

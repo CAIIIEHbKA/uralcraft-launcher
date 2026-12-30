@@ -29,8 +29,8 @@ function defaults() {
     autoConnect: true,
     shaders: false,
     animations: true,
-    // Voice chat is opt-in: Simple Voice Chat 2.6.28+26.4.1 can crash the
-    // game on join when no microphone is available.
+    // Voice chat is opt-in, but works safely without a microphone since
+    // Simple Voice Chat 2.7.0-pre3.
     voiceChat: false,
     voiceChatExplicit: false,
     autoUpdate: true,

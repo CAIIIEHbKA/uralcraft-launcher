@@ -1,4 +1,4 @@
-# URALCRAFT Launcher 2.4.3
+# URALCRAFT Launcher 2.4.4
 
 Современный лаунчер Minecraft для сервера **CAIIIEHbKA & Friends**.  
 Windows 10/11 x64 · Windows 7/8 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры · offline-аккаунт.
@@ -16,7 +16,7 @@ Windows 10/11 x64 · Windows 7/8 x64 · Minecraft **26.4.1** · Fabric · Java 2
 - Сам скачивает клиент Mojang, библиотеки, ресурсы и **Temurin JRE 25**.
 - Поддерживает **Fabric + Sodium + Iris** и шейдерпак **Complementary Reimagined**.
 - Подбирает совместимые версии Sodium, Iris и остальных модов по зависимостям Modrinth.
-- Включает **Fresh Animations**, FSR-апскейл **RenderScale** и **Simple Voice Chat** для Fabric.
+- Включает **Fresh Animations**, FSR-апскейл **RenderScale** и **Simple Voice Chat 2.7.0-pre3** для Fabric (исправлено падение при заходе без рабочего микрофона).
 - Вкладка **«Скины»** — 13 скинов: 12 премиум-скинов (Техноблейд, Дрим, Филза, Нотч и др.) и **белый костюм MrBeast**. Есть предпросмотр classic/slim и применение в один клик. Скин сохраняется на сервере через SkinsRestorer и виден всем игрокам, даже с других лаунчеров.
 - Аватарка игрока в лаунчере рисуется из активного скина.
 - Вкладка **«Серверы»** — список серверов с добавлением, редактированием и удалением; домашний сервер всегда первый. Карточки пингуются, главная показывает последний сервер.
@@ -45,7 +45,7 @@ Windows 10/11 x64 · Windows 7/8 x64 · Minecraft **26.4.1** · Fabric · Java 2
 
 - Пользователям 2.2.1 и старше нужно один раз вручную обновить лаунчер до актуальной версии.
 - Для Windows 7/8 x64 в релизах лежат отдельные сборки `URALCRAFT-Win7-Setup-<версия>.exe` и `URALCRAFT-Win7-Portable-<версия>.exe` на Electron 22. Автообновление на Windows 7 скачивает только Win7-сборку.
-- Simple Voice Chat по умолчанию выключен: на 26.4.1 без микрофона он может ронять игру. Лаунчер проверяет наличие микрофона и не включает голосовой чат без устройства.
+- Simple Voice Chat 2.7.0-pre3+26.4.1 встроен в лаунчер и по умолчанию выключен. Он исправляет падение при заходе без рабочего микрофона и совместим с обновлённым серверным плагином (compatibility version 21).
 
 ## Установка
 
@@ -67,7 +67,8 @@ Windows 10/11 x64 · Windows 7/8 x64 · Minecraft **26.4.1** · Fabric · Java 2
 - **Electron 45** — оболочка для Windows 10/11; **Electron 22** — отдельная сборка для Windows 7/8.
 - **Нативный Node.js launcher core** — манифест Mojang, version JSON, rules, classpath, assets, natives, Java.
 - **Fabric Loader** — стабильная версия 0.20.1 для 26.4.1.
-- **Modrinth API** — Fabric API, Sodium, Iris, Cloth Config, RenderScale, EMF, ETF, Simple Voice Chat, Complementary Reimagined, Fresh Animations.
+- **Modrinth API** — Fabric API, Sodium, Iris, Cloth Config, RenderScale, EMF, ETF, Complementary Reimagined, Fresh Animations.
+- **Встроенный Simple Voice Chat 2.7.0-pre3** — `assets/voicechat/voicechat-fabric-2.7.0-pre3+26.4.1.jar`, исправление падения без микрофона.
 - **Server List Ping** — статус и MOTD каждого сервера в списке.
 - **Offline-аккаунт** — сервер в offline-режиме, используется offline UUID.
 - **SkinsRestorer + `ural-skins-agent`** — серверный агент применяет выбранный в лаунчере скин и поддерживает кастомные скины.
@@ -84,7 +85,7 @@ Windows 10/11 x64 · Windows 7/8 x64 · Minecraft **26.4.1** · Fabric · Java 2
 | RAM | память для Minecraft (рекомендация зависит от объёма ПК) |
 | Шейдеры | Fabric + Iris + Sodium + Complementary |
 | Анимации мобов | ресурспак Fresh Animations |
-| Голосовой чат | Simple Voice Chat для Fabric; выключен по умолчанию, включается вручную при наличии микрофона |
+| Голосовой чат | Simple Voice Chat 2.7.0-pre3 для Fabric; выключен по умолчанию, включается вручную и работает даже без микрофона |
 | FSR-апскейл | RenderScale, 50–100 % |
 | Сворачивать при запуске | освобождает экран для игры |
 | Тема | тёмная / светлая / системная |
@@ -156,6 +157,8 @@ src/
     app.js
     assets/              подготовленные фоны, иконки, шрифты
     assets/skins/        пресеты скинов (PNG + presets.json)
+assets/
+  voicechat/             встроенный Simple Voice Chat 2.7.0-pre3+26.4.1
 server/
   ural-skins-agent.py    агент: применение скинов через SkinsRestorer (RCON)
   ural-skins-agent.service
@@ -193,4 +196,4 @@ build/                   иконка приложения
 ---
 
 Сделано для Сашеньки и его друзей.  
-URALCRAFT 2.4.3 · 2026
+URALCRAFT 2.4.4 · 2026

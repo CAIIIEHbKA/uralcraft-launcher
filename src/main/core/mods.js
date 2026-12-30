@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const AdmZip = require('adm-zip');
 const semver = require('semver');
 const {
@@ -61,6 +62,15 @@ const VOICE_CHAT_MOD = {
   id: '9eGKb6K1',
   label: 'Simple Voice Chat',
   pattern: /^voicechat-fabric-.*\.jar$/i,
+};
+// 2.7.0-pre3 fixes the microphone-thread crash on servers without a working
+// microphone and matches the server plugin's compatibility version 21.
+// It is not published on Modrinth yet, so ship it inside the launcher.
+const VOICE_CHAT_BUNDLED = {
+  filename: 'voicechat-fabric-2.7.0-pre3+26.4.1.jar',
+  version: '2.7.0-pre3+26.4.1',
+  gameVersions: new Set(['26.4', '26.4.1']),
+  dir: path.join(__dirname, '..', '..', '..', 'assets', 'voicechat'),
 };
 
 const MOD_META_DIR = path.join(CACHE_DIR, 'mod-meta');
@@ -600,11 +610,113 @@ async function ensureShaderMods(gameVersion, { enabled = true, repairExisting = 
   return results;
 }
 
+function fileSha1Sync(filePath) {
+  return crypto.createHash('sha1').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+async function writeBundledFileAtomic(source, dest) {
+  await fs.promises.mkdir(path.dirname(dest), { recursive: true });
+  const temp = `${dest}.part`;
+  const data = await fs.promises.readFile(source);
+  await fs.promises.writeFile(temp, data);
+  await fs.promises.rm(dest, { force: true });
+  await fs.promises.rename(temp, dest);
+}
+
+function bundledVoiceChatInfo(gameVersion) {
+  if (!VOICE_CHAT_BUNDLED.gameVersions.has(String(gameVersion || ''))) return null;
+  const source = path.join(VOICE_CHAT_BUNDLED.dir, VOICE_CHAT_BUNDLED.filename);
+  try {
+    const stat = fs.statSync(source);
+    if (!stat.isFile() || stat.size <= 0) return null;
+    return {
+      source,
+      filename: VOICE_CHAT_BUNDLED.filename,
+      version: VOICE_CHAT_BUNDLED.version,
+      size: stat.size,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function ensureBundledVoiceChat(gameVersion, { log, onProgress, force = false } = {}) {
+  const bundled = bundledVoiceChatInfo(gameVersion);
+  if (!bundled) return null;
+  if (onProgress) onProgress({ stage: 'voicechat', detail: 'Мод Simple Voice Chat...' });
+  const state = loadModsState();
+  const cached = !force ? state?.voiceChat?.[gameVersion] : null;
+  const dest = path.join(MODS_DIR, bundled.filename);
+  const cacheMatches = Boolean(
+    cached
+    && cached.filename === bundled.filename
+    && cached.version === bundled.version
+    && Number(cached.size) === bundled.size
+    && installedFileMatches({ filename: bundled.filename, size: bundled.size }, MODS_DIR),
+  );
+
+  let installedMatches = false;
+  let bundledSha1 = cached?.sha1 || null;
+  if (cacheMatches) {
+    installedMatches = true;
+  } else {
+    try {
+      const installedStat = fs.statSync(dest);
+      if (installedStat.isFile() && installedStat.size === bundled.size) {
+        if (!bundledSha1) bundledSha1 = fileSha1Sync(bundled.source);
+        installedMatches = fileSha1Sync(dest) === bundledSha1;
+      }
+    } catch {
+      installedMatches = false;
+    }
+    if (!installedMatches) {
+      await writeBundledFileAtomic(bundled.source, dest);
+      if (!bundledSha1) bundledSha1 = fileSha1Sync(bundled.source);
+    }
+  }
+
+  removeOtherVersions(MODS_DIR, VOICE_CHAT_MOD.pattern, bundled.filename);
+  let size = bundled.size;
+  try {
+    size = fs.statSync(dest).size;
+  } catch {
+    // keep the bundled size as a hint
+  }
+  if (!state.voiceChat || typeof state.voiceChat !== 'object') state.voiceChat = {};
+  state.voiceChat[gameVersion] = {
+    at: Date.now(),
+    filename: bundled.filename,
+    version: bundled.version,
+    size,
+    sha1: bundledSha1,
+  };
+  saveModsState(state);
+  if (log) {
+    const suffix = cacheMatches ? ' (кэш)' : installedMatches ? ' (проверено)' : '';
+    log(`${VOICE_CHAT_MOD.label}: ${bundled.version}${suffix}`, 'ok');
+  }
+  return {
+    path: dest,
+    skipped: installedMatches,
+    filename: bundled.filename,
+    version: bundled.version,
+  };
+}
+
 async function ensureVoiceChat(gameVersion, { enabled = true, signal, log, onProgress, force = false } = {}) {
   if (!enabled) {
     removeOtherVersions(MODS_DIR, VOICE_CHAT_MOD.pattern, '');
     if (log) log('Simple Voice Chat выключен', 'info');
     return null;
+  }
+  if (!signal?.aborted) {
+    try {
+      const bundledResult = await ensureBundledVoiceChat(gameVersion, { log, onProgress, force });
+      if (bundledResult) return bundledResult;
+    } catch (error) {
+      if (signal?.aborted) throw abortError();
+      if (log) log(`Не удалось установить встроенный Simple Voice Chat (${error.message})`, 'warn');
+    }
   }
   const state = loadModsState();
   const cached = !force ? state?.voiceChat?.[gameVersion] : null;
