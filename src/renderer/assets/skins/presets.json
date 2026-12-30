@@ -106,5 +106,14 @@
     "tag": "Челлендж",
     "description": "Синяя футболка и дух больших испытаний.",
     "file": "mrbeast.png"
+  },
+  {
+    "id": "mrbeastwhite",
+    "name": "Мистер Бист — белый костюм",
+    "premium": "mrbeastwhite",
+    "model": "classic",
+    "tag": "Белый костюм",
+    "description": "Тот же MrBeast, но в белом костюме с красной рубашкой и золотой пряжкой.",
+    "file": "mrbeastwhite.png"
   }
 ]

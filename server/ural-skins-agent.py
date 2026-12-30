@@ -39,6 +39,11 @@ ALLOWED_SKINS = {
     "Notch": "069a79f444e94726a5befca90e38aaf5",
     "MrBeAsT": "a7e004eaf7cf43d2b34d5c1a3871c667",
 }
+# Custom skins created on the server with `sr createcustom <name> ...`.
+# The identifier in SkinsRestorer player files is the custom skin name.
+CUSTOM_SKINS = {
+    "mrbeastwhite": "mrbeastwhite",
+}
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,16}$")
 
 
@@ -133,12 +138,22 @@ def apply_skin(payload):
         return
 
     canonical_skin = next((name for name in ALLOWED_SKINS if name.lower() == skin_raw.lower()), None)
-    if not canonical_skin:
-        fail("Этот скин не входит в список доступных пресетов.")
-        return
+    is_custom = False
+    if canonical_skin:
+        expected_skin = ALLOWED_SKINS[canonical_skin]
+    else:
+        canonical_skin = next((name for name in CUSTOM_SKINS if name.lower() == skin_raw.lower()), None)
+        if not canonical_skin:
+            fail("Этот скин не входит в список доступных пресетов.")
+            return
+        is_custom = True
+        expected_skin = CUSTOM_SKINS[canonical_skin]
+        custom_file = os.path.join(SERVER_DIR, "plugins", "SkinsRestorer", "skins", f"{canonical_skin}.customskin")
+        if not os.path.exists(custom_file):
+            fail("Кастомный скин не найден на сервере.")
+            return
 
     target_uuid = offline_uuid(canonical_nick)
-    expected_skin_uuid = ALLOWED_SKINS[canonical_skin]
     player_file = os.path.join(SERVER_DIR, "plugins", "SkinsRestorer", "players", f"{target_uuid}.player")
 
     def selected():
@@ -147,9 +162,10 @@ def apply_skin(payload):
                 data = json.load(handle)
             identifier = str((data.get("skinIdentifier") or {}).get("identifier") or "")
             # Most premium skins are stored as PLAYER (Mojang UUID); Technoblade is
-            # bundled in SkinsRestorer as a CUSTOM hardcoded skin with id "technoblade".
+            # bundled in SkinsRestorer as a CUSTOM hardcoded skin with id "technoblade";
+            # our custom skins (e.g. mrbeastwhite) use their custom skin name.
             return (
-                identifier.replace("-", "").lower() == expected_skin_uuid.lower()
+                identifier.replace("-", "").lower() == str(expected_skin).replace("-", "").lower()
                 or identifier.lower() == canonical_skin.lower()
             )
         except Exception:

@@ -1,8 +1,10 @@
-# URALCRAFT Launcher 2.4.1
+# URALCRAFT Launcher 2.4.2
 
 Современный лаунчер Minecraft для сервера **CAIIIEHbKA & Friends**.  
 Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры · offline-аккаунт.
 
+> В 2.4.2 в коллекцию «Скины» добавлен белый костюм MrBeast (кастомный скин `mrbeastwhite`).
+>
 > В 2.4.1 ускорен запуск: метаданные Minecraft/Fabric/Modrinth кэшируются по TTL,
 > проверка обновлений GitHub — не чаще раза в 6 часов, Java и моды проверяются
 > параллельно с библиотеками и ресурсами.
@@ -43,7 +45,7 @@ Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры
   совместимую release-версию **Simple Voice Chat** для Fabric.
 - Вкладка **«Серверы»** — красивый список с добавлением, редактированием
   и удалением серверов. Домашний сервер всегда первый.
-- Вкладка **«Скины»** — 12 премиум-скинов (Техноблейд, Дрим, Филза, Нотч и др.),
+- Вкладка **«Скины»** — 13 скинов: 12 премиум-скинов (Техноблейд, Дрим, Филза, Нотч и др.) и белый костюм MrBeast,
   предпросмотр classic/slim и применение на сервере в один клик. Скин сразу
   виден всем игрокам, даже с других лаунчеров.
 - Пингует **все карточки** серверов, а главная и шапка показывают последний
@@ -79,10 +81,10 @@ Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры
 ## Как поставить друзьям
 
 1. Взять из папки `release/` (Windows 10/11) или `release-win7/` (Windows 7/8) один из файлов:
-   - `URALCRAFT-Setup-2.4.1.exe` — обычный установщик;
-   - `URALCRAFT-Portable-2.4.1.exe` — портативная версия без установки;
-   - `URALCRAFT-Win7-Setup-2.4.1.exe` — установщик для Windows 7/8;
-   - `URALCRAFT-Win7-Portable-2.4.1.exe` — портативная версия для Windows 7/8.
+   - `URALCRAFT-Setup-2.4.2.exe` — обычный установщик;
+   - `URALCRAFT-Portable-2.4.2.exe` — портативная версия без установки;
+   - `URALCRAFT-Win7-Setup-2.4.2.exe` — установщик для Windows 7/8;
+   - `URALCRAFT-Win7-Portable-2.4.2.exe` — портативная версия для Windows 7/8.
 2. Запустить, ввести свой ник.
 3. Нажать **«Погнали»** и дождаться первой загрузки.
 4. Играть.
@@ -99,10 +101,10 @@ Windows 10/11 x64 · Minecraft **26.4.1** · Fabric · Java 25 · шейдеры
 
 Готовые файлы лежат в `release/` (Windows 10/11) и `release-win7/` (Windows 7/8):
 
-- `URALCRAFT-Setup-2.4.1.exe` — установщик для Windows 10/11;
-- `URALCRAFT-Portable-2.4.1.exe` — портативная версия для Windows 10/11;
-- `URALCRAFT-Win7-Setup-2.4.1.exe` — установщик для Windows 7/8;
-- `URALCRAFT-Win7-Portable-2.4.1.exe` — портативная версия для Windows 7/8.
+- `URALCRAFT-Setup-2.4.2.exe` — установщик для Windows 10/11;
+- `URALCRAFT-Portable-2.4.2.exe` — портативная версия для Windows 10/11;
+- `URALCRAFT-Win7-Setup-2.4.2.exe` — установщик для Windows 7/8;
+- `URALCRAFT-Win7-Portable-2.4.2.exe` — портативная версия для Windows 7/8.
 
 ## Что внутри
 
@@ -251,4 +253,4 @@ build/                   иконка приложения
 ---
 
 Сделано для Сашеньки и его друзей.  
-URALCRAFT 2.4.1 · 2026
+URALCRAFT 2.4.2 · 2026
