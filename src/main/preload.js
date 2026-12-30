@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('launcher', {
   updateServer: (id, payload) => ipcRenderer.invoke('servers:update', id, payload),
   removeServer: (id) => ipcRenderer.invoke('servers:remove', id),
   getAvatar: (nick) => ipcRenderer.invoke('profile:avatar', nick),
+  getSkins: () => ipcRenderer.invoke('skins:list'),
+  applySkin: (payload) => ipcRenderer.invoke('skins:apply', payload),
   logs: () => ipcRenderer.invoke('logs:read'),
   openPath: (key) => ipcRenderer.invoke('shell:open-path', key),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),

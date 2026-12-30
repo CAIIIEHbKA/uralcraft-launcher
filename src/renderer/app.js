@@ -21,6 +21,11 @@
     java: { found: false },
     paths: {},
     view: 'home',
+    skins: [],
+    skinImages: new Map(),
+    selectedSkinId: null,
+    skinApplying: false,
+    skinLoaded: false,
     server: null,
     serverLoading: false,
     silentPing: false,
@@ -71,6 +76,9 @@
       'homeRamValue', 'homeRam', 'homeRamHint', 'homeRamMax', 'ramSystem',
       'homeShaders', 'homeAnimations', 'homeVoiceChat', 'homeFsr', 'homeFsrSwitch', 'homeFsrValue',
       'graphicsMode',
+      'skinPreviewCanvas', 'skinPreviewModel', 'skinPreviewTag', 'skinPreviewName',
+      'skinPreviewDescription', 'skinApplyButton', 'skinApplyLabel', 'skinActiveName',
+      'skinOnlineChip', 'skinOnlineText', 'skinCount', 'skinGrid',
       'serverList', 'serverCount', 'serverModal', 'serverModalTitle',
       'serverModalSubtitle', 'serverNameInput', 'serverAddressInput',
       'serverModalError', 'serverModalSave',
@@ -150,8 +158,9 @@
       renderStatusBar();
       renderGraphicsUI();
       updateMaximizeIcon(await api.win.isMaximized());
-      setBoot(88, 'Загружаю аватар...');
+      setBoot(88, 'Загружаю аватар и скины...');
       updateAvatar();
+      await initSkins();
       showView(state.view, { silent: true });
       els.saveChip?.classList.add('hidden');
       setBoot(100, 'Готово');
@@ -199,7 +208,7 @@
   }
 
   function validView(view) {
-    return ['home', 'server', 'settings', 'logs'].includes(view) ? view : null;
+    return ['home', 'server', 'skins', 'settings', 'logs'].includes(view) ? view : null;
   }
 
   /* ----------------------------------------------------------------------- */
@@ -727,6 +736,7 @@
       refreshAllServers({ silent: true });
       if (!state.server || Date.now() - state.serverCheckedAt > 15000) pingServer({ silent: true });
     }
+    if (next === 'skins') renderSkinsView();
     if (!silent) {
       els.mainScroll.scrollTop = 0;
       api.uiState({ view: next }).catch(() => {});
@@ -1407,6 +1417,244 @@
   }
 
   /* ----------------------------------------------------------------------- */
+  /*  Skins                                                                 */
+  /* ----------------------------------------------------------------------- */
+
+  function skinById(id) {
+    return state.skins.find((item) => item.id === id) || null;
+  }
+
+  function loadSkinImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Не удалось загрузить изображение скина'));
+      img.src = src;
+    });
+  }
+
+  async function initSkins() {
+    if (!api?.getSkins) return;
+    try {
+      const result = await api.getSkins();
+      if (result?.ok && Array.isArray(result.presets)) {
+        state.skins = result.presets;
+        const loaded = await Promise.all(result.presets.map(async (preset) => {
+          if (!preset.dataUrl) return null;
+          try {
+            return [preset.id, await loadSkinImage(preset.dataUrl)];
+          } catch {
+            return null;
+          }
+        }));
+        state.skinImages = new Map(loaded.filter(Boolean));
+      }
+    } catch (error) {
+      console.error('Не удалось загрузить коллекцию скинов', error);
+    }
+    const configured = skinById(state.config.skin);
+    state.selectedSkinId = configured ? configured.id : (state.skins[0]?.id || null);
+    state.skinLoaded = true;
+    renderSkinsView();
+  }
+
+  function drawSkinModel(canvas, img, model, scale = 10) {
+    if (!canvas || !img) return;
+    const slim = model === 'slim';
+    const armW = slim ? 3 : 4;
+    const modelW = 8 + armW * 2;
+    const modelH = 32;
+    const legacy = img.naturalHeight > 0 && img.naturalHeight <= 32;
+    canvas.width = modelW * scale;
+    canvas.height = (modelH + 2) * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    ctx.beginPath();
+    ctx.ellipse((modelW / 2) * scale, (modelH + 0.85) * scale, modelW * 0.36 * scale, 1.15 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const px = (sx, sy, sw, sh, dx, dy, dw = sw, dh = sh, mirror = false) => {
+      if (sw <= 0 || sh <= 0) return;
+      ctx.save();
+      const x = dx * scale;
+      const y = dy * scale;
+      const w = dw * scale;
+      const h = dh * scale;
+      if (mirror) {
+        ctx.translate(x + w, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+      } else {
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      }
+      ctx.restore();
+    };
+
+    const bodyX = armW;
+    const leftArmX = armW + 8;
+
+    // Base layer: right arm, left arm, legs, torso, head.
+    px(44, 20, armW, 12, 0, 8, armW, 12);
+    if (legacy) {
+      px(44, 20, armW, 12, leftArmX, 8, armW, 12, true);
+      px(4, 20, 4, 12, bodyX, 20, 4, 12);
+      px(4, 20, 4, 12, bodyX + 4, 20, 4, 12, true);
+    } else {
+      px(36, 52, armW, 12, leftArmX, 8, armW, 12);
+      px(4, 20, 4, 12, bodyX, 20, 4, 12);
+      px(20, 52, 4, 12, bodyX + 4, 20, 4, 12);
+    }
+    px(20, 20, 8, 12, bodyX, 8, 8, 12);
+    px(8, 8, 8, 8, bodyX, 0, 8, 8);
+
+    // Overlay layer: jacket, sleeves, pants, hat.
+    if (!legacy) {
+      px(20, 36, 8, 12, bodyX, 8, 8, 12);
+      px(44, 36, armW, 12, 0, 8, armW, 12);
+      px(52, 52, armW, 12, leftArmX, 8, armW, 12);
+      px(4, 36, 4, 12, bodyX, 20, 4, 12);
+      px(4, 52, 4, 12, bodyX + 4, 20, 4, 12);
+      px(40, 8, 8, 8, bodyX, 0, 8, 8);
+    }
+  }
+
+  function renderSkinGallery() {
+    const grid = els.skinGrid;
+    if (!grid) return;
+    grid.replaceChildren();
+    if (!state.skins.length) {
+      const empty = document.createElement('div');
+      empty.className = 'skin-empty';
+      empty.textContent = 'Коллекция скинов пока недоступна.';
+      grid.append(empty);
+      return;
+    }
+
+    for (const preset of state.skins) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'skin-card';
+      card.dataset.action = 'select-skin';
+      card.dataset.skinId = preset.id;
+
+      const stage = document.createElement('span');
+      stage.className = 'skin-card-stage';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'skin-card-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      const img = state.skinImages.get(preset.id);
+      if (img) drawSkinModel(canvas, img, preset.model, 3);
+      else stage.classList.add('is-empty');
+      stage.append(canvas);
+
+      const model = document.createElement('span');
+      model.className = 'skin-card-model';
+      model.textContent = preset.model === 'slim' ? 'SLIM' : 'CLASSIC';
+
+      const info = document.createElement('span');
+      info.className = 'skin-card-info';
+      const title = document.createElement('b');
+      title.textContent = preset.name;
+      const subtitle = document.createElement('small');
+      subtitle.textContent = preset.tag || preset.name;
+      info.append(title, subtitle);
+
+      const badge = document.createElement('span');
+      badge.className = 'skin-card-badge';
+      badge.textContent = 'Активен';
+
+      card.append(stage, model, info, badge);
+      grid.append(card);
+    }
+  }
+
+  function renderSkinPreview() {
+    const preset = skinById(state.selectedSkinId) || state.skins[0] || null;
+    if (!preset) {
+      if (els.skinPreviewName) els.skinPreviewName.textContent = 'Нет скинов';
+      if (els.skinPreviewDescription) els.skinPreviewDescription.textContent = 'Не удалось загрузить коллекцию скинов.';
+      if (els.skinApplyButton) els.skinApplyButton.disabled = true;
+      if (els.skinApplyLabel) els.skinApplyLabel.textContent = 'Применить скин';
+      if (els.skinActiveName) els.skinActiveName.textContent = '—';
+      return;
+    }
+    const img = state.skinImages.get(preset.id);
+    if (img && els.skinPreviewCanvas) drawSkinModel(els.skinPreviewCanvas, img, preset.model, 10);
+    if (els.skinPreviewName) els.skinPreviewName.textContent = preset.name;
+    if (els.skinPreviewTag) els.skinPreviewTag.textContent = preset.tag || 'Премиум-скин';
+    if (els.skinPreviewDescription) els.skinPreviewDescription.textContent = preset.description || '';
+    if (els.skinPreviewModel) els.skinPreviewModel.textContent = preset.model === 'slim' ? 'SLIM' : 'CLASSIC';
+
+    if (els.skinApplyButton) els.skinApplyButton.disabled = state.skinApplying || !preset;
+    if (els.skinApplyLabel) els.skinApplyLabel.textContent = state.skinApplying ? 'Применяю скин...' : 'Применить скин';
+
+    const activePreset = skinById(state.config.skin);
+    if (els.skinActiveName) els.skinActiveName.textContent = activePreset ? activePreset.name : 'скин не выбран';
+    if (els.skinOnlineText) els.skinOnlineText.textContent = activePreset ? `Активен: ${activePreset.name}` : 'Скины URALCRAFT';
+
+    for (const card of $$('.skin-card', els.skinGrid)) {
+      card.classList.toggle('selected', card.dataset.skinId === preset.id);
+      card.classList.toggle('active', card.dataset.skinId === state.config.skin);
+    }
+  }
+
+  function renderSkinsView() {
+    if (!els.skinGrid) return;
+    if (els.skinCount) els.skinCount.textContent = String(state.skins.length);
+    if (state.skinLoaded && !els.skinGrid.children.length) renderSkinGallery();
+    renderSkinPreview();
+  }
+
+  function selectSkin(id) {
+    if (!skinById(id)) return;
+    state.selectedSkinId = id;
+    renderSkinPreview();
+  }
+
+  async function applySelectedSkin() {
+    if (state.skinApplying) return;
+    const preset = skinById(state.selectedSkinId);
+    if (!preset) return;
+    const nick = sanitizeNick(state.config.nick);
+    if (nick.length < 2) {
+      showToast('error', 'Нужен ник', 'Сначала введи ник в настройках — скин привязывается к твоему игровому имени.');
+      showView('settings');
+      setTimeout(() => els.settingNick?.focus(), 250);
+      return;
+    }
+    state.skinApplying = true;
+    renderSkinPreview();
+    try {
+      const result = await api.applySkin({ nick, presetId: preset.id });
+      if (!result?.ok) {
+        const message = result?.error || 'Попробуй ещё раз.';
+        showToast(
+          'error',
+          'Не удалось применить скин',
+          `${message} Можно и вручную в чате: /skin set ${preset.premium}`,
+          7500,
+        );
+        return;
+      }
+      const saved = await api.saveConfig({ skin: preset.id });
+      state.config = { ...saved };
+      renderSkinsView();
+      showToast('success', 'Скин применён', `«${preset.name}» теперь виден всем на сервере — с любого лаунчера.`);
+    } catch (error) {
+      showToast('error', 'Не удалось применить скин', error?.message || String(error));
+    } finally {
+      state.skinApplying = false;
+      renderSkinPreview();
+    }
+  }
+
+  /* ----------------------------------------------------------------------- */
   /*  Logs                                                                  */
   /* ----------------------------------------------------------------------- */
 
@@ -2009,9 +2257,9 @@
           return;
         }
       }
-      if ((event.ctrlKey || event.metaKey) && ['1', '2', '3', '4'].includes(event.key)) {
+      if ((event.ctrlKey || event.metaKey) && ['1', '2', '3', '4', '5'].includes(event.key)) {
         event.preventDefault();
-        showView(['home', 'server', 'logs', 'settings'][Number(event.key) - 1]);
+        showView(['home', 'server', 'skins', 'logs', 'settings'][Number(event.key) - 1]);
       }
     });
 
@@ -2268,6 +2516,12 @@
           }
         }
         break;
+      case 'select-skin':
+        selectSkin(element?.dataset?.skinId);
+        break;
+      case 'apply-skin':
+        await applySelectedSkin();
+        break;
       case 'verify-files':
         await verifyFiles();
         break;
@@ -2283,6 +2537,7 @@
             applyConfigToUI();
             syncSettingsForm();
             updateAvatar();
+            renderSkinsView();
             state.server = null;
             renderServerUI();
             showView('home');

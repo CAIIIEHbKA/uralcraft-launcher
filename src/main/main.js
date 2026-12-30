@@ -49,6 +49,7 @@ const { pingServer } = require('./core/ping');
 const { javaInfo } = require('./core/java');
 const { readLogs } = require('./core/logs');
 const { fetchAvatar } = require('./core/profile');
+const { listPresets, applySkin } = require('./core/skins');
 const { shaderFilesStatus } = require('./core/mods');
 const {
   checkForUpdate,
@@ -394,6 +395,22 @@ function wireIpc() {
     return fetchAvatar(value);
   });
 
+  ipcMain.handle('skins:list', () => {
+    try {
+      return { ok: true, presets: listPresets() };
+    } catch (error) {
+      return { ok: false, presets: [], error: error?.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('skins:apply', async (_event, payload) => {
+    try {
+      return await applySkin(payload && typeof payload === 'object' ? payload : {});
+    } catch (error) {
+      return { ok: false, error: error?.message || String(error) };
+    }
+  });
+
   ipcMain.handle('logs:read', () => readLogs());
 
   ipcMain.handle('clipboard:write', (_event, text) => {
@@ -442,7 +459,7 @@ function wireIpc() {
   ipcMain.handle('ui:state', (_event, patch) => {
     const safe = {};
     if (patch && typeof patch === 'object' && typeof patch.view === 'string') {
-      if (['home', 'server', 'settings', 'logs'].includes(patch.view)) safe.view = patch.view;
+      if (['home', 'server', 'skins', 'settings', 'logs'].includes(patch.view)) safe.view = patch.view;
     }
     if (!Object.keys(safe).length) return loadUiState();
     return saveUiState(safe);

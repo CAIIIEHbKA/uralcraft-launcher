@@ -39,6 +39,7 @@ function defaults() {
     theme: 'dark',
     themeShortcut: true,
     minimizeOnLaunch: true,
+    skin: '',
     onboarded: false,
     version: MC_VERSION,
     versionPinned: false,
@@ -81,6 +82,7 @@ function fromDisk(raw, existed) {
   base.minimizeOnLaunch = raw.minimize_on_launch !== undefined
     ? Boolean(raw.minimize_on_launch)
     : Boolean(raw.minimizeOnLaunch ?? base.minimizeOnLaunch);
+  base.skin = typeof raw.skin === 'string' ? raw.skin.replace(/[^a-z0-9_-]/gi, '').slice(0, 48) : '';
   base.onboarded = raw.onboarded !== undefined ? Boolean(raw.onboarded) : existed;
   // Existing users have version: "26.3" in launcher.json. Migrate them to
   // the current server generation once; an explicit choice from the new
@@ -119,6 +121,7 @@ function toDisk(config) {
     theme: config.theme,
     theme_shortcut: config.themeShortcut,
     minimize_on_launch: config.minimizeOnLaunch,
+    skin: config.skin,
     onboarded: config.onboarded,
     version: config.version,
     versionPinned: config.versionPinned,
@@ -155,6 +158,7 @@ function saveConfig(patch = {}) {
   merged.upscale = Boolean(merged.upscale);
   merged.themeShortcut = Boolean(merged.themeShortcut);
   merged.minimizeOnLaunch = Boolean(merged.minimizeOnLaunch);
+  merged.skin = typeof merged.skin === 'string' ? merged.skin.replace(/[^a-z0-9_-]/gi, '').slice(0, 48) : '';
   merged.onboarded = Boolean(merged.onboarded);
   merged.versionPinned = Boolean(merged.versionPinned);
 

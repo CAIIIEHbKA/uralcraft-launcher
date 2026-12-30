@@ -1,0 +1,17 @@
+[Unit]
+Description=URALCRAFT skin apply agent (ntfy -> SkinsRestorer RCON)
+After=network-online.target uralserver-minecraft.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=flex
+Group=flex
+WorkingDirectory=/home/flex/uralservermincraft
+ExecStart=/usr/bin/python3 /home/flex/uralservermincraft/tools/ural-skins-agent.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

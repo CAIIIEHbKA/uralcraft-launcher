@@ -1,0 +1,110 @@
+[
+  {
+    "id": "technoblade",
+    "name": "Техноблейд",
+    "premium": "Technoblade",
+    "model": "classic",
+    "tag": "Легенда Hypixel",
+    "description": "Корона, свинья и бесконечное «Blood for the Blood God».",
+    "file": "technoblade.png"
+  },
+  {
+    "id": "dream",
+    "name": "Дрим",
+    "premium": "Dream",
+    "model": "slim",
+    "tag": "Спидраннер",
+    "description": "Зелёный мастер побегов и космической скорости.",
+    "file": "dream.png"
+  },
+  {
+    "id": "georgenotfound",
+    "name": "Джордж",
+    "premium": "GeorgeNotFound",
+    "model": "classic",
+    "tag": "Охотник",
+    "description": "Светлые волосы и фирменная улыбка.",
+    "file": "georgenotfound.png"
+  },
+  {
+    "id": "sapnap",
+    "name": "Сапнап",
+    "premium": "Sapnap",
+    "model": "slim",
+    "tag": "PvP",
+    "description": "Огненный стиль и уверенность в бою.",
+    "file": "sapnap.png"
+  },
+  {
+    "id": "philza",
+    "name": "Филза",
+    "premium": "PhilzA",
+    "model": "classic",
+    "tag": "Ангел смерти",
+    "description": "Шляпа, крылья и стальные нервы.",
+    "file": "philza.png"
+  },
+  {
+    "id": "captainsparklez",
+    "name": "Капитан Спарклз",
+    "premium": "CaptainSparklez",
+    "model": "classic",
+    "tag": "Классика YouTube",
+    "description": "Легендарный капитан с алмазной улыбкой.",
+    "file": "captainsparklez.png"
+  },
+  {
+    "id": "tommyinnit",
+    "name": "Томми",
+    "premium": "TommyInnit",
+    "model": "classic",
+    "tag": "Шоумен",
+    "description": "Рыжий хаос и максимум эмоций.",
+    "file": "tommyinnit.png"
+  },
+  {
+    "id": "tubbo",
+    "name": "Таббо",
+    "premium": "Tubbo",
+    "model": "classic",
+    "tag": "Инженер",
+    "description": "Пчёлы, редстоун и круглые очки.",
+    "file": "tubbo.png"
+  },
+  {
+    "id": "grian",
+    "name": "Гриан",
+    "premium": "Grian",
+    "model": "slim",
+    "tag": "Строитель",
+    "description": "Красный свитер и лучшие постройки Hermitcraft.",
+    "file": "grian.png"
+  },
+  {
+    "id": "karljacobs",
+    "name": "Карл Джейкобс",
+    "premium": "KarlJacobs",
+    "model": "slim",
+    "tag": "MrBeast",
+    "description": "Яркий образ и энергия каждого челленджа.",
+    "file": "karljacobs.png"
+  },
+  {
+    "id": "notch",
+    "name": "Нотч",
+    "premium": "Notch",
+    "model": "classic",
+    "tag": "Создатель Minecraft",
+    "description": "Та самая борода и истоки игры.",
+    "file": "notch.png"
+  },
+  {
+    "id": "mrbeast",
+    "name": "Мистер Бист",
+    "premium": "MrBeAsT",
+    "model": "classic",
+    "tag": "Челлендж",
+    "description": "Синяя футболка и дух больших испытаний.",
+    "file": "mrbeast.png"
+  }
+]

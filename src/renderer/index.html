@@ -32,7 +32,7 @@
       <div class="titlebar-brand">
         <div class="brand-mark"><img src="assets/ural.png" alt=""></div>
         <div class="brand-text">
-          <div class="brand-name">URALCRAFT <span class="brand-version">2.3.3</span></div>
+          <div class="brand-name">URALCRAFT <span class="brand-version">2.4.0</span></div>
           <div class="brand-sub">CAIIIEHbKA &amp; FRIENDS</div>
         </div>
       </div>
@@ -60,6 +60,10 @@
           <button type="button" class="rail-btn" data-nav="server">
             <svg class="icon"><use href="#i-server"></use></svg>
             <span>Сервер</span>
+          </button>
+          <button type="button" class="rail-btn" data-nav="skins">
+            <svg class="icon"><use href="#i-shirt"></use></svg>
+            <span>Скины</span>
           </button>
           <button type="button" class="rail-btn" data-nav="logs">
             <svg class="icon"><use href="#i-terminal"></use></svg>
@@ -305,6 +309,60 @@
           </article>
         </section>
 
+        <section class="view skins-view" data-view="skins">
+          <header class="page-head">
+            <div class="page-title-wrap">
+              <div class="eyebrow">ГАРДЕРОБ</div>
+              <h1>Выбери свой <span class="text-gradient">скин</span></h1>
+              <p class="page-sub">Премиум-скины, которые сразу видны всем на сервере — с любого лаунчера.</p>
+            </div>
+            <div class="page-actions">
+              <span class="skin-online-chip" id="skinOnlineChip">
+                <span class="status-dot online"></span>
+                <span id="skinOnlineText">Скины URALCRAFT</span>
+              </span>
+            </div>
+          </header>
+
+          <div class="skins-layout">
+            <article class="panel skin-preview-card">
+              <div class="skin-preview-glow" aria-hidden="true"></div>
+              <div class="card-top">
+                <span class="overline">Предпросмотр</span>
+                <span class="mini-chip accent" id="skinPreviewModel">CLASSIC</span>
+              </div>
+              <div class="skin-stage">
+                <div class="skin-stage-floor" aria-hidden="true"></div>
+                <canvas id="skinPreviewCanvas" width="160" height="340" aria-label="Предпросмотр выбранного скина"></canvas>
+              </div>
+              <div class="skin-preview-info">
+                <span class="skin-tag" id="skinPreviewTag">Коллекция</span>
+                <h3 id="skinPreviewName">Загрузка...</h3>
+                <p id="skinPreviewDescription">Собираем премиум-коллекцию скинов...</p>
+              </div>
+              <button type="button" class="btn-primary wide large skin-apply-btn" id="skinApplyButton" data-action="apply-skin">
+                <svg class="icon"><use href="#i-shirt"></use></svg>
+                <span id="skinApplyLabel">Применить скин</span>
+              </button>
+              <p class="skin-apply-hint" id="skinApplyHint">Скин применится на сервере URALCRAFT и будет виден всем игрокам — даже с других лаунчеров.</p>
+              <div class="skin-active-row">
+                <span class="skin-active-label">Сейчас на сервере</span>
+                <b id="skinActiveName">—</b>
+              </div>
+            </article>
+
+            <div class="skin-gallery-wrap">
+              <div class="skin-gallery-head">
+                <div>
+                  <span class="overline">Коллекция</span>
+                  <h3>Премиум-скины <span class="skin-count" id="skinCount">0</span></h3>
+                </div>
+                <span class="skin-gallery-hint">Нажми на карточку, чтобы примерить</span>
+              </div>
+              <div class="skin-grid" id="skinGrid"></div>
+            </div>
+          </div>
+        </section>
 
         <section class="view" data-view="settings">
           <header class="page-head">
@@ -488,11 +546,11 @@
               <div class="about-mark"><img src="assets/ural.png" alt=""></div>
               <div class="about-copy">
                 <span class="overline">URALCRAFT LAUNCHER</span>
-                 <h3>Версия 2.3.3</h3>
+                 <h3>Версия 2.4.0</h3>
                 <p>Сделано для Сашеньки и его друзей. Minecraft 26.4.1, Fabric, шейдеры и тёплый ламповый сервер.</p>
                 <div class="about-tags"><span>Electron</span><span>Minecraft 26.4.1</span><span>CAIIIEHbKA &amp; Friends</span></div>
               </div>
-               <span class="about-version">2.3.3</span>
+               <span class="about-version">2.4.0</span>
             </article>
           </div>
         </section>
@@ -550,7 +608,7 @@
         <button type="button" class="update-pill hidden" id="updatePill">ОБНОВИТЬ</button>
         <span class="status-tag" id="statusMcVersion">MINECRAFT 26.4.1</span>
         <span class="status-tag">JAVA 25</span>
-         <span class="status-version">URALCRAFT 2.3.3</span>
+         <span class="status-version">URALCRAFT 2.4.0</span>
       </div>
     </footer>
 
@@ -704,6 +762,7 @@
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
     <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 20h.01"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8.5 4 4 6.8l2.2 3.6L8.5 9v11h7V9l2.3 1.4L20 6.8 15.5 4a3.5 3.5 0 0 1-7 0Z"/></symbol>
   </svg>
 
   <script src="app.js"></script>
