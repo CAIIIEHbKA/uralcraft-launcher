@@ -15,7 +15,6 @@ const RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/lates
 const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 const UPDATE_DIR = path.join(BASE_DIR, 'updates');
 const UPDATE_CHECK_CACHE_PATH = path.join(BASE_DIR, 'updates-check.json');
-const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
 const UPDATE_ASSET_RE = /^URALCRAFT-(Setup|Portable)-.*\.exe$/i;
 
 let pendingUpdate = null;
@@ -67,20 +66,13 @@ async function hashFileSha256(file) {
   });
 }
 
-async function checkForUpdate({ currentVersion = APP_VERSION, signal, force = false } = {}) {
+async function checkForUpdate({ currentVersion = APP_VERSION, signal } = {}) {
   const current = cleanVersion(currentVersion);
   const cached = readJson(UPDATE_CHECK_CACHE_PATH, null);
-  if (!force
-    && cached?.result
-    && cached.current === current
-    && Number(cached.at)
-    && Date.now() - Number(cached.at) < UPDATE_CHECK_TTL_MS) {
-    const result = { ...cached.result, fromCache: true, ok: true };
-    pendingUpdate = result.available && result.asset ? result : null;
-    if (!result.available) downloadedUpdate = null;
-    return result;
-  }
 
+  // Always ask GitHub first: a release published right after the last check
+  // must not be hidden by a cached "no updates" result. The cache is only an
+  // offline fallback for the same installed version.
   let release;
   try {
     release = await fetchJson(RELEASES_API, {

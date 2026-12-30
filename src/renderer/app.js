@@ -53,6 +53,7 @@
     saveChipTimer: null,
     confirmHandler: null,
     pingTimer: null,
+    updateCheckTimer: null,
     dockHideTimer: null,
     update: null,
     updateBusy: false,
@@ -186,6 +187,15 @@
       if (state.config.autoUpdate !== false) {
         setTimeout(() => { void checkUpdate({ silent: true, auto: true }); }, 1600);
       }
+
+      clearInterval(state.updateCheckTimer);
+      state.updateCheckTimer = setInterval(() => {
+        if (document.hidden) return;
+        if (state.config.autoUpdate === false) return;
+        if (state.updateBusy || state.busy || state.running) return;
+        if (state.gameState?.status === 'running' || state.gameState?.status === 'preparing' || state.gameState?.status === 'verifying') return;
+        void checkUpdate({ silent: true, auto: true });
+      }, 15 * 60 * 1000);
 
       clearInterval(state.pingTimer);
       state.pingTimer = setInterval(() => {
@@ -1080,17 +1090,20 @@
     } else if (payload.status === 'preparing' || payload.status === 'verifying') {
       state.busy = true;
       state.running = false;
-    } else if (payload.status === 'stopped') {
+    } else if (payload.status === 'stopped' || payload.status === 'crashed') {
       state.busy = false;
       state.running = false;
       state.progress = null;
       hideDock();
-    } else if (payload.status === 'crashed') {
-      state.busy = false;
-      state.running = false;
-      state.progress = null;
-      hideDock();
-      showToast('error', 'Minecraft завершился с ошибкой', payload.tail ? payload.tail.split('\n').slice(-2).join(' ') : 'Открой вкладку «Логи», чтобы увидеть подробности.');
+      if (payload.status === 'crashed') {
+        showToast('error', 'Minecraft завершился с ошибкой', payload.tail ? payload.tail.split('\n').slice(-2).join(' ') : 'Открой вкладку «Логи», чтобы увидеть подробности.');
+      }
+      if (state.config.autoUpdate !== false && !state.updateBusy) {
+        setTimeout(() => {
+          if (state.config.autoUpdate === false || state.updateBusy || state.busy || state.running) return;
+          void checkUpdate({ silent: true, auto: true });
+        }, 2000);
+      }
     } else if (payload.status === 'verified') {
       state.busy = false;
       state.progress = null;
@@ -1953,7 +1966,7 @@
   async function checkUpdate({ silent = false, auto = false } = {}) {
     if (!api?.checkUpdate) return null;
     try {
-      const result = await api.checkUpdate({ force: !auto });
+      const result = await api.checkUpdate({ force: true });
       state.update = result?.ok ? result : null;
       renderUpdateUi();
       if (!result?.ok) {
